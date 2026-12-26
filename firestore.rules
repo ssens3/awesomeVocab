@@ -1,0 +1,41 @@
+rules_version = '2';
+
+// Security rules for awesomeVocab. Paste all of this into the Firebase console:
+//   Databases & Storage > Firestore > Rules tab > replace everything > Publish
+//
+// Google's servers enforce these rules on every request, whatever the app or a stranger's
+// script asks for. Without them your data would not be private.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Signed in, and asking for their own folder.
+    function isOwner(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+
+    // Your site has a public address, so by default anybody with a Google account could open it and
+    // keep words of their own in your project (never see yours). To let only yourself in, replace
+    //   return true;
+    // with your own address in the line below, then publish again:
+    //   return request.auth.token.email in ['you@gmail.com'];
+    function isInvited() {
+      return true;
+    }
+
+    // Only the collections the app uses.
+    function isKnown(col) {
+      return col in ['settings', 'categories', 'entries', 'personal', 'cards',
+                     'categoryImages', 'studyHistory', 'searchHistory'];
+    }
+
+    match /users/{uid}/{col}/{docId} {
+      allow read, delete: if isOwner(uid) && isInvited() && isKnown(col);
+      // Every saved document must carry the server's own time stamp. Sync depends on it.
+      allow create, update: if isOwner(uid) && isInvited() && isKnown(col)
+                            && request.resource.data.updatedAt == request.time;
+    }
+
+    // Everything else is refused, because no rule allows it.
+  }
+}

@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>awesomeVocab</title>
+  <meta name="description" content="A personal dictionary that grows with every word you look up, with flashcards and spaced repetition.">
+  <meta name="theme-color" content="#e4efea">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="assets/icon-192.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="styles/base.css">
+  <link rel="stylesheet" href="styles/components.css">
+  <link rel="stylesheet" href="styles/pages.css">
+  <script>
+    // Paint the remembered background before anything else loads, so dark mode does not flash white.
+    try {
+      var b = JSON.parse(localStorage.getItem('av-boot'));
+      if (b) { document.documentElement.dataset.theme = b.theme; document.documentElement.style.setProperty('--page', b.page); document.documentElement.style.setProperty('--ink', b.ink); }
+    } catch (e) {}
+  </script>
+  <script type="module" src="scripts/main.js"></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <div id="app">
+    <noscript>awesomeVocab needs JavaScript. Turn it on for this site and reload.</noscript>
+  </div>
+</body>
+</html>
