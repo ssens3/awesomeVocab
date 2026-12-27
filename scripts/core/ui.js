@@ -14,6 +14,8 @@ const P = {
   archive: 'M4 7h16v13H4zM3 4h18v3H3zM9 12h6',
   // a mouth in profile with a sound wave
   ipa: 'M4 6c4-2 8-1 9 2 .5 1.700 0 2.500-1.500 3.500 1.500 1 2 2 1.500 3.500-1 3-5 4-9 2M8 11.500h3.500M16.500 8.500a5 5 0 0 1 0 6M19 6a9 9 0 0 1 0 11',
+  // three joined pieces of a word
+  blocks: 'M3 8h5v8H3zM8 6h8v12H8zM16 8h5v8h-5z',
   search: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14ZM16 16l5 5',
   x: 'M6 6l12 12M18 6 6 18', plus: 'M12 5v14M5 12h14', check: 'M5 12.5 10 17l9-10',
   star: 'M12 4l2.5 5.1 5.6.8-4 4 .9 5.6-5-2.7-5 2.7.9-5.6-4-4 5.6-.8L12 4Z',

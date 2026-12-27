@@ -1,18 +1,29 @@
 // Service worker: lets the app start without a connection.
 //   data/   bundled dictionary, never changes between releases: cache first
-//   rest    your app files: network first, so an update on GitHub shows up at the next visit
+//   rest    your app files, and data/morphology.json, which may be corrected in a later release:
+//           network first, so an update on GitHub shows up at the next visit
 // Requests to other sites (Wiktionary, Firebase) are left alone.
 
-const APP = 'av-app-3'; // raised with each release, so files of the old one are cleared away
+const APP = 'av-app-4'; // raised with each release
 const DATA = 'av-data-1'; // raise this number if you ever replace the files in data/
 
-self.addEventListener('install', () => self.skipWaiting());
+// A new worker waits until the last tab of the old one is closed. Taking over while a page is open
+// (skipWaiting) can leave that tab unable to reload. Nobody has to wait for an update because of
+// this: the old worker also asks the server first, so new files are used right away.
 self.addEventListener('activate', (e) => e.waitUntil((async () => {
-  for (const k of await caches.keys()) if (k.startsWith('av-') && k !== APP && k !== DATA) await caches.delete(k);
+  // hand over what the old worker kept, or the next start without a connection would fail
+  const to = await caches.open(APP), data = await caches.open(DATA);
+  const move = async (from, r) => { const hit = await from.match(r); if (hit && !await to.match(r)) await to.put(r, hit); };
+  for (const k of await caches.keys()) {
+    if (!k.startsWith('av-') || k === APP || k === DATA) continue;
+    if (k.startsWith('av-app-')) { const from = await caches.open(k); for (const r of await from.keys()) await move(from, r); }
+    await caches.delete(k);
+  }
+  for (const r of await data.keys()) if (!isData(r.url)) { await move(data, r); await data.delete(r); }
   await self.clients.claim();
 })()));
 
-const isData = (url) => /\/data\/[^/]+\.json$/.test(new URL(url).pathname);
+const isData = (url) => /\/data\/(?!morphology)[^/]+\.json$/.test(new URL(url).pathname);
 
 self.addEventListener('message', (e) => {
   if (!Array.isArray(e.data?.keep)) return;

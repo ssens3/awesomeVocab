@@ -1,151 +1,146 @@
 # Updating a copy that already runs
 
-This update turns awesomeVocab into a public website: anyone can sign in with Google, everyone has a private dictionary, and everyone except you can add 50 new words a day. It works for a copy of the first or the second version. Time needed: about 15 minutes.
+This update adds the **Morphology** section: the roots, prefixes and suffixes in your words. It works for a copy of any earlier version. Time needed: about 5 minutes, or 15 if you have not finished the update that made the site public.
 
 **It costs nothing.** Stay on the free Spark plan. Do not upgrade, even if a Firebase page suggests it.
 
-**Your words are safe.** They live in Firestore and in your browser, not in these files. Nothing saved is converted, moved or rewritten.
-
-Do the steps in this order. Steps 2 and 3 are new: this time the Firebase console needs two changes.
+**Your words are safe.** They live in Firestore and in your browser, not in these files. Nothing saved is converted, moved or rewritten. The new section reads the words you already have, so your collection is there as soon as you open it.
 
 ## 1. Make a backup
 
 1. Open your site and wait until it says "Synced" beneath your name.
 2. Open **Import and export** and click **Download backup**. Keep the `.json` file.
 
-## 2. Make yourself the owner
+## 2. Is the public version already set up?
 
-Do this first, so your account never has a limit, not even for a minute.
+This release changes **nothing** in Firebase. But the release before it needed two changes there. Skip this step only if both are true:
+
+- In the Firebase console, **Firestore**, **Data** shows a collection `owners` with your User UID as the document ID.
+- In **Firestore**, **Rules**, the text contains the word `owners`.
+
+If not, do both now, before you upload:
+
+**Make yourself the owner.** Then your account never has a daily limit.
 
 1. Open <https://console.firebase.google.com> and choose your project.
 2. Open **Authentication**, **Users**. Find your email address and copy the **User UID** beside it.
 3. Open **Firestore**, **Data**. At the top level, where you see `users`, click **Start collection**.
 4. **Collection ID:** `owners`. Click **Next**.
 5. **Document ID:** paste your User UID. Do not use Auto-ID.
-6. Add one field: name `owner`, type **boolean**, value **true**. (Only the document ID counts. The console wants at least one field.) Click **Save**.
+6. Add one field: name `owner`, type **boolean**, value **true**. Click **Save**.
 
-Nobody can create or change this record through the website, only someone with access to your Firebase console. To change the owner later, add a document with the new User UID and delete the old one.
+**Publish the security rules.** They enforce the daily limit and keep everyone's data private.
 
-## 3. Publish the new security rules
+1. In Firestore, open the **Rules** tab and delete everything in the editor.
+2. Open `firestore.rules` from the update folder, copy all of it, paste it in, and click **Publish**.
 
-The daily limit is enforced here, on Google's servers.
+**Check that everyone may sign in.**
 
-1. Unzip `awesomeVocab-update.zip` and open the `awesomeVocab-update` folder. It holds only what changed.
-2. In Firestore, open the **Rules** tab and delete everything in the editor.
-3. Open `firestore.rules` from the folder, copy all of it, paste it in, and click **Publish**.
-
-If your old rules let in only your own email address, that restriction is now gone, on purpose: everyone may sign in, and everyone reaches only their own data. Your site keeps working between this step and the next.
-
-## 4. Check that everyone may sign in
-
-1. In **Authentication**, **Settings**, **User actions**: **Enable create (sign-up)** must be on. It is by default.
+1. In **Authentication**, **Settings**, **User actions**: **Enable create (sign-up)** must be on.
 2. Open <https://console.cloud.google.com/auth/audience> and choose your project at the top. **User type** should be **External**, and **Publishing status** should be **In production**. If it says **Testing**, click **Publish app**.
 
-## 5. Upload the new files
+## 3. Upload the new files
 
-1. Open your repository on GitHub, `https://github.com/YOURNAME/awesomeVocab`. Stay on its front page, where you see `index.html`.
-2. Click **Add file**, then **Upload files**.
-3. Select **everything inside** the `awesomeVocab-update` folder and drag it onto the page. Drag the contents, not the folder itself.
-4. Wait until all 50 files are listed. Check that the names start with `scripts/`, `styles/` and so on, not with `awesomeVocab-update/`.
-5. Click **Commit changes**.
+Unzip `awesomeVocab-update.zip`. The folder `awesomeVocab-update` holds only what changed: 61 files.
 
-Files with the same name are replaced, and all others stay.
+**With GitHub Desktop**
 
-**Your Firebase values are not touched.** The update leaves out `scripts/firebase/config.js` on purpose. Do not upload the full `awesomeVocab.zip` over your copy: it contains an empty `config.js`.
+1. In GitHub Desktop, choose **Repository**, then **Show in Explorer** (Mac: **Show in Finder**). This is your local copy.
+2. Open the `awesomeVocab-update` folder, select **everything inside it**, and copy it into your local copy. Choose to replace the files.
+3. Back in GitHub Desktop, the changed files are listed on the left. Type a short summary and click **Commit to main**.
+4. Click **Push origin** at the top. **Without this click, nothing reaches GitHub:** a commit alone stays on your computer. Afterward the button says **Fetch origin**.
 
-*Using GitHub Desktop?* Copy the contents of the folder over your local copy, choose to replace, then **Commit to main** and **Push origin**.
+**In the browser instead**
 
-## 6. Wait, then reload
+1. Open your repository on GitHub. Stay on its front page, where you see `index.html`.
+2. Click **Add file**, then **Upload files**, and drag **everything inside** the `awesomeVocab-update` folder onto the page. Drag the contents, not the folder itself.
+3. Wait until all 61 files are listed. The names must start with `scripts/`, `styles/`, `data/` and so on, not with `awesomeVocab-update/`.
+4. Click **Commit changes**.
+
+**Your Firebase values are not touched.** The update leaves out `scripts/firebase/config.js` on purpose. Do not copy the full `awesomeVocab.zip` over your site: it contains an empty `config.js`.
+
+## 4. Wait, then reload
 
 1. In the repository, open the **Actions** tab. When the newest run has a green check mark, the new files are online. This usually takes one to three minutes.
 2. Browsers may keep the old files for 10 minutes. Wait that long, then reload the site **twice**.
 3. On a phone, close the site or app completely and open it again.
 
-## 7. Check it
-
-With your own account:
+## 5. Check it
 
 | Do this | You should see |
 |---|---|
-| Open **Settings** | "This is the owner account." No counter, here or on Home. |
-| Open **My words** | The same number of entries as before. |
-| Open a word you wrote notes on | The notes, categories and review date are still there. |
-| Search a new word | It is added as always. |
-
-With a second Google account, in a private window:
-
-| Do this | You should see |
-|---|---|
-| Open the site without signing in | A card on Home, "Keep a dictionary of your own". |
-| Sign in | An empty dictionary and **0/50 words used today**. None of your words. |
-| Search `bank`, then `bank` again | **1/50**, and it stays there. |
-| **Import and export**: paste 60 words, click **Check this list** | How many fit today, and how many will not be added. |
-| Import them (tick **Quick import** to make it fast) | 50/50, and a list of what was left out. |
-| Search one more new word | Its meaning, and a message that it was not added and when you can add more. |
+| Look at the menu (on a phone: **More**) | **Morphology**, below **IPA**. |
+| Open it | Three collections, already filled from the words you have. With an empty dictionary, three examples to try. |
+| Choose a part | Its meaning, origin, original form, your words, and links under **Sources**. |
+| Search `unhappiness`, then look at **Word formation** on its page | un-, hap, -y, -ness. Each one is a link. |
+| Search `religion` | "Uncertain", with two candidates, lect and lig. |
+| Search `bank` | No parts. The page says so instead of guessing. |
+| Open **My words** | The same number of entries as before, with their notes and review dates. |
 
 ## If something is wrong
 
 | What you see | What to do |
 |---|---|
-| "The database refused to count new words" | Step 3 is missing: the current `firestore.rules` is not published. Allow a few minutes after publishing. |
-| You see the counter yourself | The document ID in `owners` must be exactly your User UID, without spaces (step 2). Then click **Sync now** in Settings. |
-| No change at all | Wait 10 minutes and reload twice. If it stays, check that the repository has a folder `scripts/quota`. |
-| A blank page | Old and new files are mixed. Wait 10 minutes, then press Ctrl+Shift+R (Mac: Cmd+Shift+R). If it stays blank, some files are missing: repeat step 5. |
+| No change at all | Did you click **Push origin**? On GitHub, the front page of the repository shows the time of the last commit. Then wait 10 minutes and reload twice. The repository should have a folder `scripts/morphology`. |
+| "The list of word parts could not be loaded" | `data/morphology.json` is missing. Upload it into the folder `data`. |
+| "The database refused to count new words" | Step 2 is missing: the current `firestore.rules` is not published. Allow a few minutes after publishing. |
+| The counter appears although you are the owner | The document ID in `owners` must be exactly your User UID, without spaces. Then click **Sync now** in Settings. |
+| A blank page | Old and new files are mixed. Wait 10 minutes, then press Ctrl+Shift+R (Mac: Cmd+Shift+R). If it stays blank, some files are missing: repeat step 3. |
 | "This device only" and no sign-in button | `config.js` was overwritten with the empty one. On GitHub, open `scripts/firebase/config.js`, click **History**, open the older version, copy your values and paste them back in. |
-| A folder `awesomeVocab-update` in the repository | The outer folder was dragged. Upload again, this time only its contents. |
+| A folder `awesomeVocab-update` in the repository | The outer folder was copied. Do step 3 again, this time only with its contents. |
 
-**Going back:** upload the files of the earlier version again, except `config.js`. They can read everything the new version saved, and they work with the new rules for the owner. If you no longer have them, open the repository's **Commits** list on GitHub, choose the last commit before the update, and use **Browse files**, then **Code**, **Download ZIP**.
+**Going back:** upload the files of the earlier version again, except `config.js`. They can read everything the new version saved. Favorites and review dates of word parts stay in the database and return with the next update.
 
 ## What changes in your database
 
-Nothing existing. These are new:
+Nothing existing, no new collection and no new rules. Two kinds of documents can appear when you use the new section:
 
-- `owners/{User UID}`: the record you make in step 2.
-- `users/{User UID}/usage`: the daily counts. The owner has none.
-- `day` or `from` on new entries of regular accounts: the proof that the word was counted.
+- `users/{User UID}/personal/part_...`: a word part you marked as a favorite.
+- `users/{User UID}/cards/part_...`: the review dates of a word part.
+
+The collection itself is not stored. It is worked out from your words each time, so it uses none of the free allowance.
 
 ## If you changed the code yourself
 
-These files are replaced if you come from the first version, so save your own edits first. An asterisk marks the ones that also differ from the second version.
+These files are replaced, so save your own edits first. An asterisk marks the ones that differ from the last version. The others only differ from older ones.
 
-- `LICENSES.md`
-- `firestore.rules` *
-- `index.html` *
-- `manifest.webmanifest` *
-- `scripts/backup/backup-page.js` *
+- `firestore.rules`
+- `index.html`
+- `manifest.webmanifest`
+- `scripts/backup/backup-page.js`
 - `scripts/backup/export.js`
 - `scripts/backup/import.js` *
 - `scripts/categories/categories.js`
 - `scripts/categories/category-pages.js`
 - `scripts/categories/color.js`
-- `scripts/core/store.js` *
-- `scripts/core/ui.js`
+- `scripts/core/store.js`
+- `scripts/core/ui.js` *
 - `scripts/core/util.js`
 - `scripts/dictionary/audio.js`
 - `scripts/dictionary/lexicon.js`
-- `scripts/dictionary/lookup.js`
+- `scripts/dictionary/lookup.js` *
 - `scripts/dictionary/wiktionary.js`
-- `scripts/entries/custom-form.js` *
-- `scripts/entries/entries.js` *
+- `scripts/entries/custom-form.js`
+- `scripts/entries/entries.js`
 - `scripts/entries/entry-list.js`
-- `scripts/entries/entry-page.js`
-- `scripts/entries/sections.js`
-- `scripts/firebase/account.js` *
-- `scripts/firebase/auth.js` *
-- `scripts/firebase/sync.js` *
+- `scripts/entries/entry-page.js` *
+- `scripts/entries/sections.js` *
+- `scripts/firebase/account.js`
+- `scripts/firebase/auth.js`
+- `scripts/firebase/sync.js`
 - `scripts/flashcards/recommend.js`
-- `scripts/flashcards/study-page.js`
-- `scripts/home/home-page.js` *
+- `scripts/flashcards/scheduler.js` *
+- `scripts/flashcards/study-page.js` *
+- `scripts/home/home-page.js`
+- `scripts/ipa/ipa-page.js` *
 - `scripts/main.js` *
 - `scripts/search/search-bar.js`
 - `scripts/search/search-page.js` *
-- `scripts/settings/settings-page.js` *
-- `scripts/settings/settings.js`
-- `styles/base.css` *
-- `styles/components.css` *
-- `styles/pages.css`
+- `scripts/settings/settings-page.js`
+- `scripts/settings/settings.js` *
+- `styles/base.css`
+- `styles/components.css`
+- `styles/pages.css` *
 - `sw.js` *
 
-New since the second version: `firebase.json`, `scripts/firebase/cloud.js`, `scripts/quota/meter.js`, `scripts/quota/quota.js`, `scripts/settings/privacy-page.js`, `tools/check-rules.mjs`.
-
-New since the first: `scripts/dictionary/phrases.js`, `scripts/entries/custom-form.js`, `scripts/ipa/ipa-page.js`, `scripts/ipa/sounds.js`, `scripts/ipa/words.js`.
+New since the last version: `data/morphology.json`, `scripts/morphology/analyze.js`, `scripts/morphology/blocks.js`, `scripts/morphology/collection.js`, `scripts/morphology/etymology.js`, `scripts/morphology/morphology-page.js`, `scripts/morphology/reference.js`, `scripts/morphology/review.js`, `scripts/morphology/sense.js`, `scripts/morphology/stems.js`.

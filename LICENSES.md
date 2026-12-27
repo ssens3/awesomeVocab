@@ -22,6 +22,9 @@ These files were built for awesomeVocab by merging and shortening the sources be
 | [ipa-dict](https://github.com/open-dict-data/ipa-dict), en_US, based on CMUdict | Backup American IPA | MIT |
 | [Britfone](https://github.com/JoseLlarena/Britfone) by Jose Llarena | Backup British IPA. Stress marks were moved to the start of the syllable | MIT |
 | [wordfreq](https://github.com/rspeer/wordfreq) by Robyn Speer | Word frequency, estimated levels | CC BY-SA 4.0 |
+| [English Wiktionary](https://en.wiktionary.org/), etymologies as extracted by [Wiktextract](https://github.com/tatuylonen/wiktextract) and collected in [williamrrob/Claude_apps](https://github.com/williamrrob/Claude_apps) | Which parts a word has, short meanings and original forms of the parts, in `morphology.json` | CC BY-SA 4.0. The texts are not included, only what they say, shortened and rearranged |
+| Wikipedia, [List of Greek and Latin roots in English](https://en.wikipedia.org/wiki/List_of_Greek_and_Latin_roots_in_English) and [List of medical roots and affixes](https://en.wikipedia.org/wiki/List_of_medical_roots_and_affixes), partly through the [word roots deck by jupsh](https://github.com/jupsh/anki-word-roots) and [latin-greek-word-roots by stevencaro](https://github.com/stevencaro/latin-greek-word-roots) | Forms, meanings and origins of roots and affixes, in `morphology.json` | CC BY-SA 4.0. Shortened, merged and corrected |
+| [MorphyNet](https://github.com/kbatsuren/MorphyNet) by Khuyagbaatar Batsuren, Gábor Bella and Fausto Giunchiglia | Regular endings and prefixes, in `morphology.json` | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) |
 | Bigram list from [SymSpell](https://github.com/wolfgarbe/SymSpell) by Wolf Garbe | Collocations | MIT |
 
 ## Bundled in `scripts/ipa/words.js`

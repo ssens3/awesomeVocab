@@ -303,3 +303,41 @@ mark { background: linear-gradient(transparent 58%, var(--tint-b) 58%); color: i
   .ipa-tools .segmented { width: 100%; } .ipa-tools .segmented label { flex: 1 1 auto; text-align: center; } .ipa-tools .segmented span { padding-inline: 8px; }
 }
 @media (max-width: 400px) { .tab-bar > a, .more-tab > summary { font-size: .68rem; } }
+
+/* ---- word parts: joined blocks, used on the word page and the Morphology page ---- */
+.blocks { display: flex; flex-wrap: wrap; row-gap: 10px; }
+.block { display: grid; align-content: start; gap: 1px; min-width: 84px; max-width: 250px; padding: 11px 16px 12px; background: var(--surface); border: 1px solid var(--line-2); color: var(--ink); text-decoration: none; }
+.block + .block { margin-left: -1px; }
+.block:first-child { border-radius: 14px 0 0 14px; } .block:last-child { border-radius: 0 14px 14px 0; } .block:only-child { border-radius: 14px; }
+.block.p { background: var(--tint-a); } .block.s { background: var(--tint-b); } .block.other { background: transparent; border-style: dashed; }
+.block b { font: 700 1.5rem/1.2 var(--serif); overflow-wrap: anywhere; } .block small { color: var(--ink); } .block-means { margin-top: 3px; line-height: 1.35; }
+a.block:hover { border-color: var(--accent-text); position: relative; z-index: 1; } a.block:hover b { text-decoration: underline; text-underline-offset: .15em; text-decoration-thickness: 1.5px; } a.block:focus-visible { position: relative; z-index: 2; }
+.blocks.small { display: inline-flex; row-gap: 4px; } .blocks.small .block { min-width: 0; padding: 1px 8px 2px; } .blocks.small b { font-size: 1rem; font-weight: 400; }
+.blocks.small .block:first-child { border-radius: 7px 0 0 7px; } .blocks.small .block:last-child { border-radius: 0 7px 7px 0; } .blocks.small .block:only-child { border-radius: 7px; }
+.word-parts p { max-width: 68ch; }
+
+/* ---- Morphology ---- */
+.part-actions { flex: none; }
+.part-filter { margin-top: 12px; justify-content: space-between; } .part-filter select { max-width: 100%; }
+.ipa-group h2 .count { font: 400 1rem var(--sans); color: var(--ink-2); }
+.part-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 9px; margin-top: 11px; }
+.part-tile { display: grid; grid-template-rows: auto 1fr auto; justify-items: start; gap: 2px; min-height: 104px; padding: 10px 13px; text-align: left; border: 1px solid var(--line-2); border-radius: 11px; background: var(--surface); color: var(--ink); }
+.part-tile.p { background: var(--tint-a); border-radius: 18px 5px 5px 18px; } .part-tile.s { background: var(--tint-b); border-radius: 5px 18px 18px 5px; }
+.part-tile b { font: 700 1.42rem/1.2 var(--serif); overflow-wrap: anywhere; } .part-tile small { color: inherit; }
+.part-says { font-size: .93rem; line-height: 1.32; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.part-tile.only { border-style: dashed; background: transparent; }
+.part-tile:hover { border-color: var(--ink-2); } .part-tile[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--accent-text); border-color: var(--accent-text); }
+.part-tile .fav { margin-left: 6px; } .part-tile .fav .icon { fill: currentColor; vertical-align: -2px; }
+.part-big span { display: inline-block; padding: 1px 16px 5px; border: 1px solid var(--line-2); border-radius: 14px; background: var(--surface); font: 700 2.5rem/1.2 var(--serif); overflow-wrap: anywhere; }
+.part-big.p span { background: var(--tint-a); border-radius: 22px 6px 6px 22px; } .part-big.s span { background: var(--tint-b); border-radius: 6px 22px 22px 6px; }
+.part-detail .facts > div { grid-template-columns: 112px 1fr; } .part-meaning { font: 400 1.3rem/1.4 var(--serif); }
+.original { font-family: var(--serif); font-size: 1.1em; }
+.part-words li { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; justify-content: space-between; padding: 7px 0; } .part-words li + li { border-top: 1px solid var(--line); } .part-words a { font-weight: 600; } .part-words .unsure { flex-basis: 100%; }
+.worked li + li { margin-top: 9px; } .worked .headword { font-size: 1.1em; }
+.part-sources li + li { margin-top: 3px; }
+details.ipa-foot > * + * { margin-top: 8px; }
+@media (max-width: 860px) {
+  .morphology-page .ipa-tools .segmented span { padding-inline: 6px; font-size: .95rem; }
+  .part-tiles { grid-template-columns: repeat(auto-fill, minmax(138px, 1fr)); }
+  .block { min-width: 74px; padding: 9px 12px 10px; } .part-actions { width: 100%; } .part-actions .btn { width: 100%; justify-content: center; }
+}

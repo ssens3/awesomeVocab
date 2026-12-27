@@ -46,7 +46,7 @@ Outside `users`, there is one more collection: `owners/{uid}`, made by hand in t
 
 `personal` is separate from `entries` so that updating the dictionary data can never touch your notes. `dict` is JSON text because Firestore indexes every separate field, which would waste the free storage.
 
-Some fields of an entry are optional, and older entries simply lack them: `custom: true` marks an entry you wrote yourself, `also` lists other wordings that led to a phrase ("a blessing in disguise" for *blessing in disguise*), and `day` or `from` is the proof that the word was counted.
+Some fields of an entry are optional, and older entries simply lack them: `custom: true` marks an entry you wrote yourself, `also` lists other wordings that led to a phrase ("a blessing in disguise" for *blessing in disguise*), and `day` or `from` is the proof that the word was counted. In `personal` and `cards`, IDs that begin with `part_` belong to word parts, not to words.
 
 ### The daily limit
 
@@ -71,6 +71,7 @@ Signed-out visitors have the same limit, counted in their browser. Someone could
 | `scripts/entries/` | Adding, refreshing, splitting and merging, the word list, the word page, and `custom-form.js` for entries you write |
 | `scripts/search/` | Search box, category filter, results |
 | `scripts/ipa/` | The IPA page. `sounds.js` describes the sounds and reads transcriptions, `words.js` holds the example words |
+| `scripts/morphology/` | The Morphology page and the "Word formation" section. `etymology.js` reads what an etymology says, `analyze.js` matches it to the table of parts, `reference.js` loads that table, `collection.js` works out your collection, `review.js` is the review of parts |
 | `scripts/categories/` | Suggestions, pages, images. `color.js` is the only place a category color becomes CSS |
 | `scripts/flashcards/` | FSRS scheduling, study sessions, recommendations |
 | `scripts/stats/` | Study history and the progress page |
@@ -78,7 +79,7 @@ Signed-out visitors have the same limit, counted in their browser. Someone could
 | `scripts/firebase/` | `config.js` (yours to fill in), sign-in, sync |
 | `scripts/quota/` | `quota.js` counts new words and works out the day, `meter.js` draws the counter and the messages |
 | `tools/` | `check-rules.mjs` attacks `firestore.rules` on Google's emulator. Optional, not used by the site |
-| `data/` | Bundled dictionary: 121,000 words in 64 files. One lookup loads one file, about 200 KB compressed |
+| `data/` | Bundled dictionary: 121,000 words in 64 files. One lookup loads one file, about 200 KB compressed. `morphology.json` holds the word parts, about 560 KB compressed, loaded the first time they are shown |
 | `vendor/` | Firebase and FSRS code, kept here so the app depends on no other site to start |
 
 ## How meanings are separated
@@ -96,6 +97,32 @@ Dictionaries file "a blessing in disguise" under *blessing in disguise* and "not
 
 Commas are ambiguous: *easy come, easy go* is one proverb, *spill the beans, bite the bullet* are two idioms. Text with commas counts as one phrase if Wiktionary has it as one, otherwise as a list. "Double quotes" always keep it together.
 
+## How word parts are found
+
+**A word is never cut up by its letters.** A part appears only when a source names it for that word, and when that can be matched to one entry of the reference table. So *uncle* has no *un-*, *island* no *is-*, and *sister* no *-er*.
+
+`data/morphology.json` was made once, before release, from the sources in [LICENSES.md](LICENSES.md):
+
+1. **The parts.** 1,153 roots, prefixes and suffixes with meaning, original form and links to where that is written. They come from Wikipedia's lists of Greek and Latin roots and of medical roots, partly through a flashcard deck adapted from them. English affixes were taken from Wiktionary and checked by hand on 27 December 2026.
+2. **The words.** For 47,000 words, the parts named by the word's etymology on Wiktionary. Regular endings that Wiktionary does not spell out (*walk* + *-ing*) come from MorphyNet. In a few cases one of Wikipedia's lists names the word as an example of a root.
+3. **Corrections.** About 150 words were set by hand, mostly where two Latin words differ only in the length of a vowel: *edition* is from *ēdere* "give out", not *edere* "eat".
+
+In the browser, words that are in the file are looked up there. For words that are not, and for spellings with several origins such as *entrance*, the same code reads the etymology saved with your own entry.
+
+**The collection is not stored.** It is worked out from the words in your dictionary, so a part exists once however many words share it, and its list of words is always current. Only your favorites (`personal/part_...`) and the review schedule (`cards/part_...`) are saved, in the collections that already existed. The database rules did not change.
+
+**What the labels mean**
+
+| Label | Meaning |
+|---|---|
+| historical | The parts were joined in Latin or Greek, before the word came into English. *Inspect* is *in-* + *specere*, but nobody forms it from *in-* and *spect* today. |
+| uncertain | The source says "perhaps", "probably" or similar, or names several roots without choosing. *Religion* shows both candidates. |
+| one of these | Two entries look the same, and the sources do not say which one this is. |
+| not in the reference list | The source names this element, but the table has no entry for it. Its form and meaning are shown, without a page. |
+| No analysis | No source used here explains the word, or the source says its origin is unknown. Nothing is guessed. |
+
+If the word lists and Wiktionary describe the source of a part differently, its page shows both.
+
 ## Sources considered and not used
 
 | Source | Why not |
@@ -105,6 +132,7 @@ Commas are ambiguous: *easy come, easy go* is one proverb, *spill the beans, bit
 | Merriam-Webster and similar | Need a key, limit daily use, and restrict how entries may be stored. |
 | English Vocabulary Profile (Cambridge) | Not available as open data. |
 | Firebase Cloud Storage | Not included in the free Spark plan. |
+| MorphoLex-en | A careful analysis of 70,000 words, but its license forbids commercial use, which would restrict what you may do with this app. It was only used to check the results. |
 
 ## Known limits
 
@@ -120,13 +148,16 @@ Commas are ambiguous: *easy come, easy go* is one proverb, *spill the beans, bit
 - **Reminders** appear on Home. A site without a server cannot send notifications.
 - **Computer voices** depend on the device, and are always labeled as such.
 - **Phrase suggestions while typing** come only from your own dictionary, because the bundled word list has single words.
+- **Word parts.** About half of the 21,000 most common words have parts; most others are simple words, or have no usable source. In a random sample of 200 words, read one by one before release, 196 were right. Expect mistakes above all in rare words. Wiktionary and dictionaries of etymology sometimes disagree, and this app follows Wiktionary.
 - **IPA page.** It covers General American and Southern British English, and notes only the most common differences within them. Single vowels have no recording, because the free ones are reference vowels, not English ones. Of the British examples, 23 have no free recording and use the computer voice. The tongue positions in the small chart are approximate.
 
 ## What was tested
 
-Automated runs in Chromium covered word and phrase lookup, custom entries, the IPA page in both accents, themes and palettes against WCAG 2.1 AA, a 5,000-entry dictionary, offline start, hostile text in imported files, and updating from both earlier versions with saved data in place.
+Automated runs in Chromium covered word and phrase lookup, custom entries, the IPA page in both accents, themes and palettes against WCAG 2.1 AA, a 5,000-entry dictionary, offline start, hostile text in imported files, and updating from every earlier version with saved data in place.
 
 For the public version, they also covered single additions, bulk imports, duplicates, the reset at midnight, a year of days in nine time zones with their clock changes, several devices adding at once, owner rights and changing the owner, moving signed-out words into an account, backups, and attempts to get around the limit: changed browser code, direct database requests, a wrong device clock, time-zone changes, and access to other people's data.
+
+The Morphology section was tested for the analysis of known words and of false friends, look-alike affixes (*in-* "not" and *in-* "into"), filling the collection by searching, duplicates, related words after adding and deleting, sources and links on every part collected, uncertain and missing analyses, search, favorites, review, backup, the daily limit, separate accounts and two devices, offline use, a missing data file, 5,000 words, phones, the keyboard, and WCAG 2.1 AA in all themes and palettes.
 
 These used stand-ins where the real service could not be reached from the test environment:
 

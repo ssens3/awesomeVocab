@@ -13,6 +13,9 @@ import { logSearch } from '../stats/history.js';
 import { wordLink } from './search-bar.js';
 import * as quota from '../quota/quota.js';
 import { limitNotice } from '../quota/meter.js';
+import { feature } from '../settings/settings.js';
+import { wordParts } from '../morphology/blocks.js';
+import { analyzeWord } from '../morphology/collection.js';
 
 const handled = new Set(); // addresses already processed, so Back does not repeat a lookup with a stale message
 
@@ -93,7 +96,7 @@ async function single(ctx, word, cats, commas = false) {
     return null;
   }).catch((e) => {
     if (!ctx.alive()) { if (quota.isLimit(e)) toast(`${word} was not added. ${e.message}`, 'warn', { ms: 9000 }); return; }
-    if (quota.isLimit(e)) { logSearch(word, 'limit'); clear(box, notAdded(word, e)); return; }
+    if (quota.isLimit(e)) { logSearch(e.found?.word || word, 'limit'); clear(box, notAdded(word, e)); return; }
     clear(box, h('h1', `\u201c${word}\u201d`), h('p.lead', e.message), h('div.row', button('Try again', () => go('/search' + query({ q: word, cats, t: Date.now().toString(36) }), { replace: true }), { kind: 'primary', ico: 'refresh' })));
   });
   return box;
@@ -121,7 +124,8 @@ export function moreMeanings(drafts, onadded) {
 function notAdded(word, e) {
   const r = e.found;
   return [h('h1', r?.word || word), limitNotice(`${r?.word || word} was not added to your dictionary. ${e.message}`),
-    r ? h('section.more-meanings', h('h2', r.groups.length === 1 ? 'What it means' : 'What it can mean'), r.groups.map((d) => h('div.offer', h('div', h('b', d.summary.label), h('span.pos', d.summary.pos.join(', ')), h('p', d.summary.def))))) : null];
+    r ? h('section.more-meanings', h('h2', r.groups.length === 1 ? 'What it means' : 'What it can mean'), r.groups.map((d) => h('div.offer', h('div', h('b', d.summary.label), h('span.pos', d.summary.pos.join(', ')), h('p', d.summary.def))))) : null,
+    r && feature('formation') && !/\s/.test(r.word) ? h('section.more-meanings', h('h2', 'Word formation'), wordParts(() => analyzeWord(r.word))) : null];
 }
 
 function notFound(word, r, commas) {
@@ -175,7 +179,7 @@ function batch(ctx, words, cats, whole = '') {
       j.state = r.status; j.entries = r.entries; j.suggestions = r.suggestions; j.offline = r.reached === false;
       j.msg = [viaText({ ...r, word: r.word }), r.note && (r.basic || r.status === 'none') ? r.note + (r.basic ? ' Saved with the bundled details.' : '') : ''].join('');
       if (fresh) logSearch(j.word, r.status === 'exists' ? 'found' : r.status);
-    } catch (e) { if (quota.isLimit(e)) { j.state = 'limit'; j.msg = ''; } else { j.state = 'error'; j.msg = e.message; } }
+    } catch (e) { if (quota.isLimit(e)) { j.state = 'limit'; j.msg = ''; if (fresh) logSearch(e.found?.word || j.word, 'limit'); } else { j.state = 'error'; j.msg = e.message; } }
     drawJob(j); drawHead();
   }
   jobs.forEach(drawJob);

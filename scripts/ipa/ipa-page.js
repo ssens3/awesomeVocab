@@ -124,6 +124,12 @@ export function ipaPage(ctx) {
   const remember = () => { if (ctx.alive()) history.replaceState(null, '', '#/ipa' + query({ sound: st.id, tab: st.id ? '' : st.tab === 'vowels' ? '' : st.tab, accent: st.acc === dialect() ? '' : st.acc })); };
   const inTab = () => SOUNDS.filter((x) => tabOf(x) === st.tab && hasSound(x, st.acc));
 
+  /** Replace the chart, keeping the keyboard focus on the sound it was on. */
+  const swap = (...nodes) => {
+    const at = chart.contains(document.activeElement) ? document.activeElement.dataset.id : '';
+    clear(chart, ...nodes);
+    if (at) chart.querySelector(`[data-id="${at}"]`)?.focus({ preventScroll: true });
+  };
   /** Show a sound: beside the chart on a wide screen, in a dialog on a narrow one. */
   function open(x, { user = true } = {}) {
     st.id = x.id;
@@ -210,7 +216,7 @@ export function ipaPage(ctx) {
     const mine = ++ticket;
     const list = matches(q);
     const label = (n) => `${plural(n, 'sound')} for \u201c${q}\u201d`;
-    clear(chart, list.length ? h('section.ipa-group', h('h2', label(list.length)), h('div.ipa-tiles', list.map(tile))) : null);
+    swap(list.length ? h('section.ipa-group', h('h2', label(list.length)), h('div.ipa-tiles', list.map(tile))) : null);
     // a whole word: show the sounds in it, from your entry or from the bundled lists
     let word = null;
     if (/^[\p{L}'\- ]{2,}$/u.test(q)) {
@@ -223,12 +229,12 @@ export function ipaPage(ctx) {
     }
     if (mine !== ticket || !ctx.alive()) return;
     if (word) chart.prepend(word);
-    if (!word && !list.length) clear(chart, emptyState('No sound matches', 'Try a symbol (\u0283), a spelling (sh), a type (voiced, nasal), or a whole word.', button('Clear', () => { find.value = st.find = ''; drawChart(); find.focus(); })));
+    if (!word && !list.length) swap(emptyState('No sound matches', 'Try a symbol (\u0283), a spelling (sh), a type (voiced, nasal), or a whole word.', button('Clear', () => { find.value = st.find = ''; drawChart(); find.focus(); })));
   }
   function drawChart() {
     if (st.find) { drawFound(); return; }
     ticket++;
-    clear(chart, VIEWS[st.tab]());
+    swap(VIEWS[st.tab]());
   }
   function drawTabs() {
     clear(tabs, segmented('Sounds', TABS, st.tab, (v) => { st.tab = v; st.find = find.value = ''; st.id = ''; settle(); tabs.querySelector('input:checked')?.focus(); }));

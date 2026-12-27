@@ -9,6 +9,7 @@ import { FORMAT } from './export.js';
 import { cleanWord, wordProblem, splitWords, uniq, slug, tokens } from '../core/util.js';
 import { isSafeDataUrl } from '../categories/image.js';
 import { toHex } from '../categories/color.js';
+import { isPartDoc } from '../morphology/collection.js';
 
 // ---- reading files ------------------------------------------------------------------------------------
 /** Works out what a file is: { kind: 'backup', data } or { kind: 'words', items } */
@@ -139,6 +140,9 @@ export async function restore(b, { policy = 'keep', settings = false } = {}, onp
     } catch (err) { res.failed.push({ word: x.word, why: err.message }); }
     if (++n % 20 === 0 || n === b.entries.length) onprogress(n, b.entries.length);
   }
+
+  // favorites and review progress of word parts, which belong to no entry
+  for (const [col, list] of [['personal', b.personal], ['cards', b.cards]]) for (const x of list) if (isPartDoc(x.id) && (policy === 'replace' || !store.get(col, x.id))) await store.put(col, x.id, x);
 
   // study history: add the answers that are not here yet
   const seen = new Set(store.all('studyHistory').flatMap((d) => d.events.map((v) => `${v.t}${v.id}`)));

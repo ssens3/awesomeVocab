@@ -22,6 +22,9 @@ export const SOURCES = {
   cmudict: { name: 'CMU Pronouncing Dictionary', license: 'permissive', url: 'https://github.com/cmusphinx/cmudict' },
   bigrams: { name: 'SymSpell bigram list', license: 'MIT', url: 'https://github.com/wolfgarbe/SymSpell' },
   wordfreq: { name: 'wordfreq', license: 'CC BY-SA 4.0', url: 'https://github.com/rspeer/wordfreq' },
+  roots: { name: 'Wikipedia, lists of Greek and Latin roots in English', license: 'CC BY-SA 4.0', url: 'https://en.wikipedia.org/wiki/List_of_Greek_and_Latin_roots_in_English' },
+  rootDeck: { name: 'Word roots deck by jupsh', license: 'CC BY-SA 4.0', url: 'https://github.com/jupsh/anki-word-roots' },
+  morphynet: { name: 'MorphyNet', license: 'CC BY-SA 3.0', url: 'https://github.com/kbatsuren/MorphyNet' },
 };
 
 /**

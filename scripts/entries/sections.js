@@ -10,6 +10,8 @@ import { wordLink } from '../search/search-bar.js';
 import { soundsIn, soundById, symbol } from '../ipa/sounds.js';
 import { soundHref } from '../ipa/ipa-page.js';
 import { feature, dialect } from '../settings/settings.js';
+import { wordParts } from '../morphology/blocks.js';
+import { analyze } from '../morphology/collection.js';
 
 const NAME = { us: 'American', uk: 'British' };
 const order = () => (dialect() === 'uk' ? ['uk', 'us'] : ['us', 'uk']);
@@ -272,13 +274,14 @@ function phraseItem(x) {
 }
 
 // ---- C. word formation --------------------------------------------------------------------------------------------------------
-export function formation(d) {
+export function formation(d, entry) {
   const comps = d.ety?.comps || [];
   const der = d.der || [];
-  if (!comps.length && !der.length) return null;
+  const phrase = /\s/.test(d.word); // phrases are not taken apart; what Wiktionary lists for them is shown as it is
+  if (phrase && !comps.length && !der.length) return null;
   const kind = (f) => (/^-.*-$/.test(f) ? 'linking part' : f.startsWith('-') ? 'suffix' : f.endsWith('-') ? 'prefix' : 'base');
   return h('div.stack',
-    comps.length ? h('div.morphs', comps.map((c, i) => [i ? h('span.plus', '+') : null, morph(c, kind(c.form))])) : null,
+    phrase ? (comps.length ? h('div.morphs', comps.map((c, i) => [i ? h('span.plus', '+') : null, morph(c, kind(c.form))])) : null) : wordParts(() => analyze(entry, d)),
     der.length ? h('div', h('h3.sub', `Built from ${d.word}`), more(der, 24, (w) => h('span.chip', wordLink(w)), h('div.chips'))) : null);
 }
 function morph(c, kind) {

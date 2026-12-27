@@ -144,7 +144,7 @@ GitHub's website takes up to 100 files at a time, so do it in **two rounds**.
 
 1. Click **Add file**, then **Upload files**.
 2. Drag the whole `data` folder onto the page. It is about 40 MB, so give it a few minutes.
-3. Wait until all 65 files are listed, then click **Commit changes**.
+3. Wait until all 66 files are listed, then click **Commit changes**.
 
 Check: the repository's front page shows `index.html`, `scripts`, `styles`, `vendor`, `assets` and `data`.
 
@@ -201,12 +201,14 @@ Go through this once after the first deployment.
 | 16 | Search `a blessing in disguise`, then `not my cup of tea`. | One entry each. The page says under which wording dictionaries list it. |
 | 17 | Search `flumpish wotsit`, then click **Create custom entry**. | A form. After saving, the entry is marked "custom" and appears in **My words**. |
 | 18 | **IPA**, choose **ʃ**, then **Hear the sound** and the play button beside *ship*. | Two recordings. **British** at the top changes the examples. |
-| 19 | Turn off Wi-Fi and reload. | The app still opens, with your words. |
-| 20 | In a private window, sign in with a second Google account. | An empty dictionary, and **0/50 words used today** on Home. Your words are not there. |
-| 21 | With that account, search `bank`. | **1/50**, although it has several meanings. |
-| 22 | Search `bank` and `Bank` again. | Still 1/50. |
-| 23 | **Import and export**: paste a list of 60 words and click **Check this list**. | A message that 49 fit today and 11 will not be added. After importing (tick **Quick import** to make it fast): 50/50. |
-| 24 | Search a new word. | Its meaning, and a message that it was not added and when you can add more. |
+| 19 | Open the word `unhappiness` (search it first) and look at **Word formation**. | Four linked parts: un-, hap, -y, -ness. Choosing one opens its page. |
+| 20 | On that page, look under **In your dictionary** and **Sources**. | Your words with that part, and links to where the information comes from. |
+| 21 | Turn off Wi-Fi and reload. | The app still opens, with your words. |
+| 22 | In a private window, sign in with a second Google account. | An empty dictionary, and **0/50 words used today** on Home. Your words are not there. |
+| 23 | With that account, search `bank`. | **1/50**, although it has several meanings. |
+| 24 | Search `bank` and `Bank` again. | Still 1/50. |
+| 25 | **Import and export**: paste a list of 60 words and click **Check this list**. | A message that 49 fit today and 11 will not be added. After importing (tick **Quick import** to make it fast): 50/50. |
+| 26 | Search a new word. | Its meaning, and a message that it was not added and when you can add more. |
 
 ---
 
@@ -216,6 +218,7 @@ Go through this once after the first deployment.
 |---|---|
 | **404** at your address | Pages is still building (wait 3 minutes), or `index.html` is not at the top level of the repository. |
 | Blank page, or "could not start" | Usually an incomplete upload. Check that `scripts`, `styles` and `vendor` are there. A private window can also block storage. |
+| "The list of word parts could not be loaded" | `data/morphology.json` is missing. Upload it into the folder `data`. |
 | "The bundled word list could not be loaded" | The `data` folder is missing. Repeat round 2 of step 8. |
 | "This address is not on the authorized list" | Step 4, authorized domains. Enter `YOURNAME.github.io` only. |
 | "Google sign-in is not switched on" | Step 4: enable Google in **Sign-in method** and click Save. |

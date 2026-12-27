@@ -132,7 +132,7 @@ export async function entryPage(ctx) {
       ['synonyms', 'Synonyms and antonyms', false, () => S.synonyms(d), 'synonyms'],
       ['grammar', 'Grammar and usage', false, () => S.grammar(d), 'grammar'],
       ['idioms', 'Idioms and phrases', false, () => S.idioms(d), 'idioms'],
-      ['formation', 'Word formation', false, () => S.formation(d), 'formation'],
+      ['formation', 'Word formation', true, () => S.formation(d, e), 'formation'],
       ['etymology', 'Etymology', false, () => S.etymology(d), 'etymology'],
       ['related', 'Related words', false, () => S.related(d), 'related'],
       ['sources', 'Sources', false, () => S.sources(d)],

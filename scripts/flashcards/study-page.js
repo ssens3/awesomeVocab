@@ -177,7 +177,7 @@ export function sessionPage(ctx) {
     const audio = () => feature('audio') && iconButton('voice', 'Hear the word', async (ev) => { ev.stopPropagation(); const d = await getDict(e.id); const r = recordingFor(d, dialect()); if (r) playRecording(r, E.shown(e), dialect()); else speak(E.shown(e), dialect()); });
     const wordSide = [h('p.card-word' + (E.shown(e).length > 26 ? '.long' : ''), headword(e)), ipa ? h('p.ipa', ipa) : null, h('p.pos', e.pos.join(', ')), h('div.row.center', audio())];
     const meanSide = [h('p.card-label', e.label), h('p.card-def', p.def || e.def), p.def ? h('p.muted', e.def) : null];
-    const card = h('div.flash' + (shown ? '.shown' : ''), { tabIndex: 0, role: 'button', 'aria-label': shown ? 'Card, answer shown' : 'Card. Press to show the answer', onclick: (ev) => { if (!ev.target.closest('a,button')) flip(); } },
+    const card = h('div.flash' + (shown ? '.shown' : ''), { tabIndex: 0, role: 'group', 'aria-label': shown ? 'Card, answer shown' : 'Card. Press Space to show the answer', onclick: (ev) => { if (!ev.target.closest('a,button')) flip(); } },
       h('div.flash-face', h('div.card-corner', levelBadge(e), stateTag(e)), rev ? meanSide : wordSide),
       shown ? h('div.flash-answer', rev ? wordSide : meanSide, exampleLine(e), p.notes ? h('p.card-note', p.notes) : null, feature('categories') ? h('div.tags.center', C.forEntry(e).map((c) => catTag(c))) : null,
         h('p', h('a', { href: E.href(e) }, 'Open the full entry'))) : h('p.flip-hint', 'Tap the card or press Space to see the answer'));
@@ -190,7 +190,7 @@ export function sessionPage(ctx) {
     return el;
   }
   function newCard(r) {
-    return h('div.flash' + (shown ? '.shown' : ''), { tabIndex: 0, role: 'button', 'aria-label': 'Card. Press to show the meaning', onclick: (ev) => { if (!ev.target.closest('a,button')) flip(); } },
+    return h('div.flash' + (shown ? '.shown' : ''), { tabIndex: 0, role: 'group', 'aria-label': shown ? 'Card, meaning shown' : 'Card. Press Space to show the meaning', onclick: (ev) => { if (!ev.target.closest('a,button')) flip(); } },
       h('div.flash-face', h('div.card-corner', h('span.level' + (r.estimated ? '.est' : ''), LEVELS[r.level], r.estimated ? h('small', 'est.') : null)), h('p.card-word', r.w), h('p.pos', r.pos), h('p.muted', r.reason)),
       shown ? h('div.flash-answer', h('p.card-def', r.gloss), r.ex ? h('p.card-example', r.ex) : null, h('p', h('a', { href: '#/search' + query({ q: r.w }) }, 'Look it up and open the full entry'))) : h('p.flip-hint', 'Tap the card or press Space to see the meaning'));
   }

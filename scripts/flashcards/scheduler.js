@@ -32,18 +32,20 @@ export function preview(id) {
   return Object.fromEntries(RATINGS.map(([v]) => [v, fmtSpan(r[v].card.due - now)]));
 }
 
-/** Record an answer. Returns a function that undoes it. */
-export async function answer(entry, rating) {
+/** Move a card to its next date. Used for words and for word parts. Returns { ok, isNew, t, undo }. */
+export async function grade(id, rating) {
   const now = new Date();
-  const before = card(entry.id);
+  const before = card(id);
   const { card: next } = engine().next(load(before), now, rating);
   const ok = rating !== Rating.Again;
-  await store.put('cards', entry.id, { ...dump(next), seen: (before?.seen || 0) + 1, right: (before?.right || 0) + (ok ? 1 : 0), first: before?.first || +now });
-  await logReview({ t: +now, id: entry.id, w: entry.word, m: 'srs', r: rating, ok, ...(before ? {} : { n: 1 }) });
-  return async () => {
-    if (before) await store.put('cards', entry.id, before); else await store.remove('cards', entry.id);
-    await unlogReview(+now);
-  };
+  await store.put('cards', id, { ...dump(next), seen: (before?.seen || 0) + 1, right: (before?.right || 0) + (ok ? 1 : 0), first: before?.first || +now });
+  return { ok, isNew: !before, t: +now, undo: () => (before ? store.put('cards', id, before) : store.remove('cards', id)) };
+}
+/** Record an answer. Returns a function that undoes it. */
+export async function answer(entry, rating) {
+  const { ok, isNew, t, undo } = await grade(entry.id, rating);
+  await logReview({ t, id: entry.id, w: entry.word, m: 'srs', r: rating, ok, ...(isNew ? { n: 1 } : {}) });
+  return async () => { await undo(); await unlogReview(t); };
 }
 /** Practice outside the schedule: goes into the history and statistics, never moves a due date. */
 export async function practice(entry, ok) {
