@@ -6,7 +6,7 @@
 import * as lexicon from '../dictionary/lexicon.js';
 import * as E from '../entries/entries.js';
 import * as C from '../categories/categories.js';
-import { settings, update } from '../settings/settings.js';
+import { settings, update, dialect } from '../settings/settings.js';
 import { events, recentSearches } from '../stats/history.js';
 import { DAY } from '../core/util.js';
 
@@ -33,17 +33,20 @@ export async function recommend(n = 12, { skip = new Set() } = {}) {
   const { levels } = targetLevels();
   const pool = new Map();
   const put = (w, score, reason) => {
-    const k = w.toLowerCase();
-    if (known.has(k) || known.has(lexicon.canonicalKey(k)) || excluded.has(k) || skip.has(k) || !/^[a-z]{3,}$/.test(k)) return;
+    const k = lexicon.canonicalKey(w);               // "organise" and "organize" are one suggestion
+    const sp = lexicon.spellings(k);
+    const shown = dialect() === 'uk' && sp && !sp.note ? sp.uk : k; // American unless you chose British
+    const all = [k, shown, w.toLowerCase()];
+    if (all.some((x) => known.has(x) || excluded.has(x) || skip.has(x)) || !/^[a-z]{3,}$/.test(k)) return;
     const q = lexicon.quickLevel(k);
     if (!q.level) return;
     const fit = levels.has(q.level) ? 3 : [...levels].some((l) => Math.abs(l - q.level) === 1) ? 0.5 : -4;
     const c = pool.get(k);
     const total = (c?.score || fit + (q.estimated ? 0 : 0.6)) + score;
-    pool.set(k, { w: k, ...q, score: total, reason: !c || score > c.part ? reason : c.reason, part: Math.max(score, c?.part || 0) });
+    pool.set(k, { w: shown, key: k, ...q, score: total, reason: !c || score > c.part ? reason : c.reason, part: Math.max(score, c?.part || 0) });
   };
 
-  // 1. words linked to yours, weighted towards what you added, searched or studied lately
+  // 1. words linked to yours, weighted toward what you added, searched or studied lately
   const now = Date.now();
   const studied = new Map();
   for (const e of events()) studied.set(e.id, e.t);
@@ -71,7 +74,7 @@ export async function recommend(n = 12, { skip = new Set() } = {}) {
   const per = new Map();
   const out = [];
   for (const c of top) { const k = per.get(c.reason) || 0; const cap = c.reason.startsWith('From') ? 5 : c.reason.startsWith('A useful') ? n : 2; if (k >= cap) continue; per.set(c.reason, k + 1); out.push(c); if (out.length >= n * 1.5) break; }
-  const full = await Promise.all(out.map(async (c) => { const r = await lexicon.record(c.w).catch(() => null); const s = r?.senses[0]; return s ? { ...c, gloss: s.def, pos: s.pos, ex: s.ex[0] || '' } : null; }));
+  const full = await Promise.all(out.map(async (c) => { const r = await lexicon.record(c.key).catch(() => null); const s = r?.senses[0]; return s ? { ...c, gloss: s.def, pos: s.pos, ex: s.ex[0] || '' } : null; }));
   return full.filter(Boolean).slice(0, n);
 }
 const hash = (s) => { let x = 7; for (const c of s) x = (x * 31 + c.charCodeAt(0)) >>> 0; return x % 100000; };

@@ -21,6 +21,7 @@ import { entryPage } from './entries/entry-page.js';
 import { categoriesPage, categoryPage } from './categories/category-pages.js';
 import { studyPage, sessionPage } from './flashcards/study-page.js';
 import { statsPage } from './stats/stats-page.js';
+import { ipaPage } from './ipa/ipa-page.js';
 import { backupPage } from './backup/backup-page.js';
 import { settingsPage } from './settings/settings-page.js';
 import { render } from './core/router.js';
@@ -33,14 +34,16 @@ route('/categories', categoriesPage);
 route('/category/:id', categoryPage);
 route('/study', studyPage);
 route('/study/session', sessionPage);
+route('/ipa', ipaPage);
 route('/progress', statsPage);
 route('/backup', backupPage);
 route('/settings', settingsPage);
 
 const NAV = [
   ['/', 'Home', 'home'], ['/words', 'My words', 'book'], ['/study', 'Study', 'cards', 'flashcards'], ['/categories', 'Categories', 'tags', 'categories'],
-  ['/progress', 'Progress', 'chart', 'statistics'], ['/backup', 'Import and export', 'archive'], ['/settings', 'Settings', 'gear'],
+  ['/ipa', 'IPA', 'ipa', 'ipaGuide'], ['/progress', 'Progress', 'chart', 'statistics'], ['/backup', 'Import and export', 'archive'], ['/settings', 'Settings', 'gear'],
 ];
+const TABS = ['/', '/words', '/study', '/categories', '/ipa']; // shown in the bar at the bottom of a phone; the rest sit under More
 const section = (p) => (p.startsWith('/word') ? '/words' : p.startsWith('/categor') ? '/categories' : p.startsWith('/study') ? '/study' : p);
 
 function frame() {
@@ -56,8 +59,8 @@ function frame() {
     const items = NAV.filter((n) => !n[3] || feature(n[3]));
     const due = feature('flashcards') ? F.dueEntries().length : 0;
     clear(nav, items.map((n) => link(n, n[0] === '/study' ? due : 0)));
-    const extra = items.filter((n) => !['/', '/words', '/study', '/categories'].includes(n[0]));
-    clear(tabs, items.filter((n) => ['/', '/words', '/study', '/categories'].includes(n[0])).map((n) => link(n, n[0] === '/study' ? due : 0)),
+    const extra = items.filter((n) => !TABS.includes(n[0]));
+    clear(tabs, items.filter((n) => TABS.includes(n[0])).map((n) => link(n, n[0] === '/study' ? due : 0)),
       h('details.more-tab', h('summary', { 'aria-current': extra.some((n) => section(currentPath()) === n[0]) ? 'page' : null }, icon('more', 22), h('span', 'More')), h('div.more-sheet', extra.map((n) => link(n)))));
     topSearch.hidden = currentPath() === '/' || currentPath() === '/study/session';
   };
@@ -87,7 +90,7 @@ const remember = (id) => { try { if (id) localStorage.setItem('av-uid', id); els
 const remembered = () => { try { return localStorage.getItem('av-uid'); } catch { return null; } };
 
 async function boot() {
-  // Show the last account's local copy straight away; Firebase confirms the sign-in afterwards.
+  // Show the last account's local copy straight away; Firebase confirms the sign-in afterward.
   const last = isConfigured() && remembered();
   await store.open(last || 'guest');
   if (!last) await C.seed();

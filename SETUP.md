@@ -30,7 +30,7 @@ At the bottom left you should see **Spark**, "no-cost". Leave it there. **Never 
 This tells the app which Firebase project is yours.
 
 1. On the project's overview page, click the web icon **`</>`** (under "Add app" if you do not see it).
-2. App nickname: `awesomeVocab`. Leave **Firebase Hosting** unticked, because GitHub Pages does the hosting.
+2. App nickname: `awesomeVocab`. Leave **Firebase Hosting** unchecked, because GitHub Pages does the hosting.
 3. Click **Register app**.
 4. You now see code with `const firebaseConfig = { ... }`. Keep this page open.
 
@@ -124,7 +124,7 @@ No other API needs setting up. Wiktionary needs no key, and the rest of the dict
 1. Go to <https://github.com/new>.
 2. Repository name: `awesomeVocab`.
 3. Choose **Public**. Free accounts can only publish Pages from public repositories. This makes the app's code public, never your words.
-4. Leave everything else unticked and click **Create repository**.
+4. Leave everything else unchecked and click **Create repository**.
 
 ## Step 8. Upload the files
 
@@ -173,12 +173,15 @@ Go through this once after the first deployment.
 | 8 | In the Firebase console, open Firestore, **Data**. | `users`, then your ID, then `entries` and the others. |
 | 9 | Open the address on your phone and sign in with the same account. | The same words. |
 | 10 | Write a note on the phone, wait for "Synced", then switch back to the tab on your computer. | The note arrives within moments. |
-| 11 | **Categories**, pick one, **Edit**: upload an image and choose a colour. | A preview first. After saving, the same colour on its tags, filters and cards. |
-| 12 | Sign out, then sign in again. | Image and colour are still there. |
+| 11 | **Categories**, pick one, **Edit**: upload an image and choose a color. | A preview first. After saving, the same color on its tags, filters and cards. |
+| 12 | Sign out, then sign in again. | Image and color are still there. |
 | 13 | **Study**, **Start review**. Answer three cards with different grades. | A different next interval on every button. **Progress** shows three answers. |
 | 14 | **Import and export**: **Download text file**, then **Download backup**. | A sorted list, and a `.json` file. |
 | 15 | Import that same `.json` file. | "0 new". Nothing is duplicated. |
-| 16 | Turn off Wi-Fi and reload. | The app still opens, with your words. |
+| 16 | Search `a blessing in disguise`, then `not my cup of tea`. | One entry each. The page says under which wording dictionaries list it. |
+| 17 | Search `flumpish wotsit`, then click **Create custom entry**. | A form. After saving, the entry is marked "custom" and appears in **My words**. |
+| 18 | **IPA**, choose **ʃ**, then **Hear the sound** and the play button beside *ship*. | Two recordings. **British** at the top changes the examples. |
+| 19 | Turn off Wi-Fi and reload. | The app still opens, with your words. |
 
 ---
 
@@ -189,7 +192,7 @@ Go through this once after the first deployment.
 | **404** at your address | Pages is still building (wait 3 minutes), or `index.html` is not at the top level of the repository. |
 | Blank page, or "could not start" | Usually an incomplete upload. Check that `scripts`, `styles` and `vendor` are there. A private window can also block storage. |
 | "The bundled word list could not be loaded" | The `data` folder is missing. Repeat round 2 of step 8. |
-| "This address is not on the authorised list" | Step 4, authorized domains. Enter `YOURNAME.github.io` only. |
+| "This address is not on the authorized list" | Step 4, authorized domains. Enter `YOURNAME.github.io` only. |
 | "Google sign-in is not switched on" | Step 4: enable Google in **Sign-in method** and click Save. |
 | "Your browser blocked the Google window" | Allow pop-ups for your site, then try again. |
 | "Google's sign-in window could not start" | An ad blocker or privacy extension blocks `apis.google.com`. Allow it for this site. |
@@ -217,7 +220,7 @@ These are the limits published in December 2026: <https://firebase.google.com/pr
 
 ## Changing things later
 
-- **Update the app:** upload changed files over the old ones (Add file, Upload files). Your words are in Firestore, so they are not affected.
+- **Update the app:** follow [UPDATE.md](UPDATE.md). Your words are in Firestore, so they are not affected.
 - **Edit one file quickly:** open it on GitHub, click the pencil, change it, commit.
 - **Back up:** download the JSON backup now and then. It restores everything, on any copy of the app.
 

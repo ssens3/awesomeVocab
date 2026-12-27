@@ -97,6 +97,35 @@ export async function fetchEnglish(title, { gap = 300 } = {}) {
   store.cachePut('wt:' + title, out);
   return out;
 }
+/** Which of these pages exist? One request for up to 24 titles; redirects are followed and the order is kept. */
+export async function existing(titles, { gap = 300 } = {}) {
+  const key = 'wf:' + titles.join('|');
+  const cached = await store.cacheGet(key, 30 * 86400000);
+  if (cached) return cached;
+  const j = await request({ action: 'query', titles: titles.join('|'), redirects: '1' }, gap);
+  if (j.error) throw new SourceError('down', 'Wiktionary: ' + j.error.info);
+  const q = j.query || {};
+  const step = new Map([...(q.normalized || []), ...(q.redirects || [])].map((x) => [x.from, x.to]));
+  const have = new Set((q.pages || []).filter((p) => p.ns === 0 && !p.missing && !p.invalid).map((p) => p.title));
+  const out = [];
+  for (let t of titles) {
+    for (let i = 0; i < 3 && !have.has(t) && step.has(t); i++) t = step.get(t);
+    if (have.has(t) && !out.includes(t)) out.push(t);
+  }
+  store.cachePut(key, out);
+  return out;
+}
+/** Page titles that match a search, best first. */
+export async function searchTitles(text, { gap = 300 } = {}) {
+  const key = 'ws:' + text;
+  const cached = await store.cacheGet(key, 30 * 86400000);
+  if (cached) return cached;
+  const j = await request({ action: 'query', list: 'search', srsearch: text, srnamespace: '0', srlimit: '8', srprop: '', srinfo: '' }, gap);
+  if (j.error) throw new SourceError('down', 'Wiktionary: ' + j.error.info);
+  const out = (j.query?.search || []).map((x) => x.title);
+  store.cachePut(key, out);
+  return out;
+}
 export const forget = (title) => store.cachePut('wt:' + title, undefined);
 
 // ---- parsing --------------------------------------------------------------------------

@@ -1,28 +1,50 @@
 // Results of a lookup. New words are saved here; each word of a list succeeds or fails on its own.
 
-import { h, clear, splitWords, wordProblem, plural, uniq } from '../core/util.js';
-import { icon, button, spinner, progressBar, catTag, toast, dialog, field, select } from '../core/ui.js';
+import { h, clear, readQuery, wordProblem, plural, uniq } from '../core/util.js';
+import { icon, button, spinner, progressBar, catTag, toast } from '../core/ui.js';
 import { go, query } from '../core/router.js';
 import * as E from '../entries/entries.js';
 import * as C from '../categories/categories.js';
 import { entryRow } from '../entries/entry-list.js';
+import { createButton, createCustom } from '../entries/custom-form.js';
+import { lookup } from '../dictionary/lookup.js';
+import { existing } from '../dictionary/wiktionary.js';
 import { logSearch } from '../stats/history.js';
 import { wordLink } from './search-bar.js';
 
 const handled = new Set(); // addresses already processed, so Back does not repeat a lookup with a stale message
 
 export async function searchPage(ctx) {
-  const words = splitWords(ctx.query.q).slice(0, 60);
+  const { words: all, whole, likely } = readQuery(ctx.query.q);
+  const words = all.slice(0, 60);
   const cats = (ctx.query.cats || '').split('.').filter((id) => C.byId(id));
   if (!words.length) { go('/words', { replace: true }); return null; }
-  return words.length === 1 ? single(ctx, words[0], cats) : batch(ctx, words, cats);
+  if (words.length === 1) return single(ctx, words[0], cats);
+  if (ctx.query.as === 'list' || !whole) return batch(ctx, words, cats, whole);
+  if (ctx.query.as === 'phrase' || E.findByWord(whole).length) return single(ctx, whole, cats, true);
+  return listOrPhrase(ctx, words, whole, likely, cats);
 }
+
+/** "easy come, easy go" or a list of two idioms? A phrase some dictionary knows wins; anything else is a list. */
+function listOrPhrase(ctx, words, whole, likely, cats) {
+  const box = h('div', h('div.page.narrow', h('h1', `\u201c${whole}\u201d`), spinner('Checking whether this is one phrase')));
+  (async () => {
+    let known = false;
+    if (!wordProblem(whole)) { try { known = likely ? (await lookup(whole)).status !== 'none' : (await existing([whole, whole.toLowerCase()])).length > 0; } catch { /* treat it as a list */ } }
+    if (!ctx.alive()) return;
+    const node = known ? await single(ctx, whole, cats, true) : batch(ctx, words, cats, likely ? whole : '');
+    if (node && ctx.alive()) clear(box, node);
+  })();
+  return box;
+}
+const asPhrase = (whole) => '/search' + query({ q: whole, as: 'phrase', t: Date.now().toString(36) });
+const asList = (whole) => '/search' + query({ q: whole, as: 'list', t: Date.now().toString(36) });
 
 const inCats = (e, cats) => !cats.length || cats.some((c) => e.cats?.includes(c));
 
 function filterNote(cats) { return h('span.inline-tags', cats.map((id) => catTag(C.byId(id)))); }
 
-async function single(ctx, word, cats) {
+async function single(ctx, word, cats, commas = false) {
   const box = h('div.page.narrow');
   const have = E.findByWord(word);
   const hits = have.filter((e) => inCats(e, cats));
@@ -36,7 +58,15 @@ async function single(ctx, word, cats) {
       hits.length
         ? h('p.lead', cats.length ? ['Your saved meanings in ', filterNote(cats)] : 'Already in your dictionary, with these meanings:')
         : h('p.lead', 'This word is in your dictionary, but not in ', filterNote(cats), '. Here is what you have:'),
-      h('div.rows', (hits.length ? hits : have).map((e) => entryRow(e))));
+      h('div.rows', (hits.length ? hits : have).map((e) => entryRow(e))), h('div.row', createButton(word)));
+    return box;
+  }
+  const close = ctx.query.anyway ? [] : E.closeMatches(word);
+  if (close.length) {
+    if (fresh) logSearch(word, 'found');
+    clear(box, h('h1', `\u201c${word}\u201d`), h('p.lead', close.length === 1 ? 'You have this expression already, in slightly different words:' : 'You have very similar expressions already:'),
+      h('div.rows', close.map((e) => entryRow(e))),
+      h('div.row', button('Look it up separately', () => go('/search' + query({ q: word, as: commas ? 'phrase' : '', anyway: 1, t: Date.now().toString(36) })), { ico: 'search' }), createButton(word)));
     return box;
   }
 
@@ -47,7 +77,7 @@ async function single(ctx, word, cats) {
   E.addWord(word).then((r) => {
     logSearch(word, r.status);
     if (!ctx.alive()) { if (r.status === 'added') toast(`${r.word} added to your dictionary.`, 'good'); return; }
-    if (r.status === 'none') return clear(box, notFound(word, r, ctx));
+    if (r.status === 'none') return clear(box, notFound(word, r, commas));
     if (r.status === 'added') toast(r.entries.length === 1 ? `${r.word} added to your dictionary.` : `${r.word} added with ${r.entries.length} meanings.`, 'good');
     if (r.note && r.basic) toast(`${r.note} These details come from the bundled dictionary. Open the word later to fetch the rest.`, 'warn', { ms: 9000 });
     if (r.entries.length === 1) return go(E.href(r.entries[0]).slice(1), { replace: true });
@@ -56,6 +86,7 @@ async function single(ctx, word, cats) {
       h('p.lead', viaText(r), r.status === 'added' ? `Added ${r.entries.length} separate meanings to your dictionary.` : 'Already in your dictionary, with these meanings:'),
       h('div.rows', r.entries.map((e) => entryRow(E.get(e.id) || e))),
       r.more?.length ? moreMeanings(r.more) : null,
+      h('p.muted.own-hint', 'Missing the meaning you want? ', h('button.link', { type: 'button', onclick: () => createCustom(r.word) }, 'Create custom entry')),
       also.length ? [h('h2', 'Also in your dictionary'), h('div.rows', also.map((e) => entryRow(e)))] : null);
     return null;
   }).catch((e) => {
@@ -65,7 +96,7 @@ async function single(ctx, word, cats) {
   return box;
 }
 
-const viaText = (r) => (r.via && r.via.from.toLowerCase() !== r.word.toLowerCase() ? `\u201c${r.via.from}\u201d is ${formOf(r.via.kind)} of ${r.word}. ` : '');
+const viaText = (r) => (r.via?.kind === 'listed' ? `Dictionaries list \u201c${r.via.from}\u201d as \u201c${r.word}\u201d. ` : r.via && r.via.from.toLowerCase() !== r.word.toLowerCase() ? `\u201c${r.via.from}\u201d is ${formOf(r.via.kind)} of ${r.word}. ` : '');
 export const formOf = (kind) => (kind === 'form' ? 'a form' : /^(alternative|archaic|obsolete|informal|eye dialect|attributive)/i.test(kind) ? `an ${kind}`.replace(/^an (?![aeio])/i, 'a ') : `the ${kind}`);
 
 export function moreMeanings(drafts, onadded) {
@@ -82,36 +113,18 @@ export function moreMeanings(drafts, onadded) {
   return box;
 }
 
-function notFound(word, r, ctx) {
-  return h('div', h('h1', `\u201c${word}\u201d`),
-    h('p.lead', r.reached === false ? `${r.note} The bundled dictionary does not have this word either.` : 'No dictionary source has this word.'),
+function notFound(word, r, commas) {
+  const what = word.includes(' ') ? 'phrase' : 'word';
+  return h('div.not-found', h('h1', `\u201c${word}\u201d`),
+    h('p.lead', r.reached === false ? `${r.note} The bundled dictionary does not have this ${what} either.` : `No dictionary source has this ${what}. You can still save it with your own meaning.`),
     r.suggestions?.length ? h('p.did-you-mean', 'Did you mean ', r.suggestions.map((w, i) => [i ? ', ' : '', h('a.word-link', { href: '#/search' + query({ q: w, t: Date.now().toString(36) + i }) }, w)]), '?') : null,
-    h('div.row', r.reached === false ? button('Try again', () => go('/search' + query({ q: word, t: Date.now().toString(36) }), { replace: true }), { kind: 'primary', ico: 'refresh' }) : null,
-      button('Add it by hand', () => addByHand(word), { ico: 'edit' })));
-}
-
-export async function addByHand(word = '') {
-  const w = h('input', { type: 'text', value: word, required: true });
-  const label = h('input', { type: 'text', placeholder: 'financial institution' });
-  const def = h('textarea', { rows: 3 });
-  let pos = 'noun';
-  const id = await dialog({
-    title: 'Add a word by hand',
-    body: h('div.form', field('Word or phrase', w), field('Part of speech', select(['noun', 'verb', 'adjective', 'adverb', 'pronoun', 'preposition', 'conjunction', 'interjection', 'phrase', 'idiom'].map((x) => [x, x]), pos, (v) => { pos = v; })), field('Definition', def), field('Short label (optional)', label, 'Tells this meaning apart from others with the same spelling.')),
-    actions: [{ label: 'Cancel' }, { label: 'Add word', kind: 'primary', run: async () => {
-      const p = wordProblem(w.value);
-      if (p) throw new Error(p);
-      if (!def.value.trim()) throw new Error('Write a definition first.');
-      const r = await E.addByHand({ word: w.value, label: label.value, pos, def: def.value.trim() });
-      toast(r.status === 'exists' ? 'You already have that meaning.' : 'Word added.', r.status === 'exists' ? 'info' : 'good');
-      return r.entries[0].id;
-    } }],
-  });
-  if (id) go(`/word/${encodeURIComponent(id)}`);
+    h('div.row', r.reached === false ? button('Try again', () => go('/search' + query({ q: word, as: commas ? 'phrase' : '', t: Date.now().toString(36) }), { replace: true }), { kind: 'primary', ico: 'refresh' }) : null,
+      createButton(word, r.reached === false ? {} : { kind: 'primary' })),
+    commas ? h('p', h('a', { href: '#' + asList(word) }, 'Look up the parts as a list of words')) : null);
 }
 
 // ---- several words ----------------------------------------------------------------------------------
-function batch(ctx, words, cats) {
+function batch(ctx, words, cats, whole = '') {
   const fresh = !handled.has(ctx.query.t);
   if (ctx.query.t) handled.add(ctx.query.t);
   const jobs = words.map((word) => ({ word, state: 'waiting', entries: [], msg: '' }));
@@ -127,7 +140,7 @@ function batch(ctx, words, cats) {
       j.msg ? h('p.muted', j.msg) : null,
       j.suggestions?.length ? h('p', 'Did you mean ', j.suggestions.slice(0, 3).map((w, i) => [i ? ', ' : '', wordLink(w)]), '?') : null,
       ['error', 'stopped'].includes(j.state) || (j.state === 'none' && j.offline) ? button('Try again', () => run(j)) : null,
-      j.state === 'none' && !j.offline ? button('Add it by hand', () => addByHand(j.word)) : null,
+      j.state === 'none' && !j.offline ? createButton(j.word) : null,
       j.entries.length ? h('div.rows', j.entries.map((e) => entryRow(E.get(e.id) || e, { compact: true }))) : null);
     if (j.el) j.el.replaceWith(el); else listEl.append(el);
     j.el = el;
@@ -154,8 +167,10 @@ function batch(ctx, words, cats) {
   jobs.forEach(drawJob);
   drawHead();
   (async () => { for (const j of jobs) if (!stop && j.state === 'waiting') await run(j); })();
+  const title = plural(words.length, words.some((w) => w.includes(' ')) ? 'expression' : 'word');
   const all = () => uniq(jobs.flatMap((j) => j.entries), (e) => e.id);
-  return h('div.page.narrow', h('h1', { dataset: { title: plural(words.length, 'word') } }, plural(words.length, 'word')), head, bar, listEl,
+  return h('div.page.narrow', h('h1', { dataset: { title: title } }, title), head, bar, listEl,
     h('div.row', button('Study these words', () => { const ids = all().map((e) => e.id); if (!ids.length) return toast('Nothing was saved from this list yet.'); sessionStorage.setItem('av-pick', JSON.stringify(ids)); go('/study' + query({ source: 'selected' })); }, { ico: 'cards' })),
+    whole ? h('p.muted', 'Did you mean one phrase? ', h('a', { href: '#' + asPhrase(whole) }, `Look up \u201c${whole}\u201d as a whole`), '.') : null,
     cats.length ? h('p.muted', 'The category filter ', filterNote(cats), ' does not limit new words. Each one gets its own categories.') : null);
 }

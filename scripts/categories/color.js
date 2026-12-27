@@ -1,4 +1,4 @@
-// Colour maths shared by categories and themes.
+// Color math shared by categories and themes.
 
 export const isHex = (s) => /^#[0-9a-f]{6}$/i.test(s || '');
 export function toHex(s) {
@@ -13,12 +13,12 @@ const lum = (h) => { const [r, g, b] = rgb(h).map((v) => { v /= 255; return v <=
 export function contrast(a, b) { const x = lum(a) + 0.05, y = lum(b) + 0.05; return x > y ? x / y : y / x; }
 export function mix(a, b, t) { const x = rgb(a), y = rgb(b); return hex(x.map((v, i) => v + (y[i] - v) * t)); }
 
-/** Text colour that is always readable (at least 4.5:1) on the given fill. */
+/** Text color that is always readable (at least 4.5:1) on the given fill. */
 export function inkOn(fill) {
   for (const c of ['#1c1b22', '#ffffff', '#000000']) if (contrast(fill, c) >= 4.5) return c;
   return contrast(fill, '#000000') > contrast(fill, '#ffffff') ? '#000000' : '#ffffff';
 }
-/** Move a colour towards black or white until it reads on `bg`. */
+/** Move a color toward black or white until it reads on `bg`. */
 export function readable(color, bg, ratio = 4.5) {
   const to = lum(bg) > 0.35 ? '#000000' : '#ffffff';
   let c = color;
@@ -27,7 +27,7 @@ export function readable(color, bg, ratio = 4.5) {
 }
 
 /**
- * The only place a category's colour becomes CSS. Tags, filters, cards, pages and charts all use
+ * The only place a category's color becomes CSS. Tags, filters, cards, pages and charts all use
  * these variables, so a category cannot look different in different places.
  */
 export function categoryVars(cat) {

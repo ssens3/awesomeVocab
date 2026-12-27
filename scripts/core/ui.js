@@ -12,6 +12,8 @@ const P = {
   chart: 'M4 20h16M7 16v-5M12 16V6M17 16v-8',
   gear: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1',
   archive: 'M4 7h16v13H4zM3 4h18v3H3zM9 12h6',
+  // a mouth in profile with a sound wave
+  ipa: 'M4 6c4-2 8-1 9 2 .5 1.700 0 2.500-1.500 3.500 1.500 1 2 2 1.500 3.500-1 3-5 4-9 2M8 11.500h3.500M16.500 8.500a5 5 0 0 1 0 6M19 6a9 9 0 0 1 0 11',
   search: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14ZM16 16l5 5',
   x: 'M6 6l12 12M18 6 6 18', plus: 'M12 5v14M5 12h14', check: 'M5 12.5 10 17l9-10',
   star: 'M12 4l2.5 5.1 5.6.8-4 4 .9 5.6-5-2.7-5 2.7.9-5.6-4-4 5.6-.8L12 4Z',
@@ -96,7 +98,7 @@ export function segmented(label, options, value, onchange) {
 }
 
 // ---- category tags --------------------------------------------------------------------------
-/** The one component that draws a category tag, so its colour is identical everywhere. */
+/** The one component that draws a category tag, so its color is identical everywhere. */
 export function catTag(cat, { onclick, onremove, pressed, count, href } = {}) {
   const style = categoryVars(cat);
   const inner = [pressed ? icon('check', 14) : null, h('span', cat.name), count != null && h('span.count', String(count))];

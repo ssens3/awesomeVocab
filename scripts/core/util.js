@@ -58,23 +58,27 @@ export function cleanWord(s) {
 /** Lookup key: the same for "  Poignant " and "poignant". */
 export const wordKey = (s) => cleanWord(s).toLowerCase();
 
+/** Long enough for any proverb; a longer text belongs in an example or a note. */
+export const MAX_LENGTH = 300;
+
 /** Returns an error message when the text cannot be a word or phrase, else ''. */
 export function wordProblem(s) {
   const w = cleanWord(s);
-  if (!w) return 'Type a word first.';
-  if (w.length > 60) return 'That is too long to be a word or phrase.';
-  if (!/\p{L}/u.test(w)) return 'That has no letters in it.';
-  if (/[<>|#{}[\]_/\\=]/.test(w)) return 'That contains characters that never appear in a word.';
-  if (w.split(' ').length > 7) return 'That looks like a sentence. Look up one word or phrase at a time.';
+  if (!w) return 'Type a word or phrase first.';
+  if (w.length > MAX_LENGTH) return `That is longer than ${MAX_LENGTH} characters. Save a long passage as an example or a note instead.`;
+  if (!/\p{L}/u.test(w) && !/\d\s*[^\d\s]+\s*\d/.test(w)) return 'That has no letters in it.'; // "24/7" is an expression, "12345" is not
+  if (/[<>|{}[\]\\]/.test(w)) return 'That contains characters that never appear in a word or phrase.';
   return '';
 }
 
-/** Split "a, b; c" or lines into unique cleaned words, keeping order. */
+/** Split "a, b; c" or lines into unique cleaned words, keeping order. "Double quotes" keep commas together. */
 export function splitWords(text) {
+  const quoted = [];
+  const safe = String(text || '').replace(/["\u201C]([^"\u201C\u201D\r\n]+)["\u201D]/g, (_, q) => `\u0001${quoted.push(q) - 1}\u0001`);
   const seen = new Set();
   const out = [];
-  for (const part of String(text || '').split(/[,;\n\r\t]+/)) {
-    const w = cleanWord(part);
+  for (const part of safe.split(/[,;\n\r\t]+/)) {
+    const w = cleanWord(part.replace(/\u0001(\d+)\u0001/g, (_, i) => quoted[i] ?? ''));
     const k = w.toLowerCase();
     if (!w || seen.has(k)) continue;
     seen.add(k);
@@ -83,9 +87,31 @@ export function splitWords(text) {
   return out;
 }
 
+/**
+ * What did the person type: one phrase or a list? Commas are ambiguous ("easy come, easy go").
+ *   words   the text as a list
+ *   whole   the text as one phrase, when it could be one, else ''
+ *   likely  true when some part has several words, which a list of plain words does not
+ */
+export function readQuery(text) {
+  const words = splitWords(text);
+  const likely = words.some((w) => w.includes(' '));
+  if (words.length < 2 || /[;\r\n\t"\u201C\u201D]/.test(text) || (!likely && words.length > 6)) return { words, whole: '', likely };
+  return { words, whole: cleanWord(text), likely };
+}
+
 export function slug(s) {
   return String(s || '').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
     .replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'x';
+}
+
+/** The word part of an entry id. Short words give the same id as always; long phrases get a checksum so two never collide. */
+export function wordSlug(s) {
+  const full = String(s || '').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-+|-+$/g, '');
+  if (full.length <= 60) return full || 'x';
+  let n = 5381;
+  for (const ch of full) n = (Math.imul(n, 33) ^ ch.codePointAt(0)) >>> 0;
+  return `${full.slice(0, 50).replace(/-+$/, '')}-${n.toString(36)}`;
 }
 
 export const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2)).replace(/-/g, '').slice(0, 16);

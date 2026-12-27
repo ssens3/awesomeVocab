@@ -8,17 +8,19 @@ import * as C from '../categories/categories.js';
 import { categoryVars } from '../categories/color.js';
 import { LEVELS } from '../dictionary/lexicon.js';
 import { feature, dialect } from '../settings/settings.js';
+import { createButton } from './custom-form.js';
 import { togglePick, picked, clearPicks, categoryFilter } from '../search/search-bar.js';
 
 export function levelBadge(e) {
   if (!e.lv) return null;
   return h('span.level' + (e.lvEst ? '.est' : ''), { title: e.lvEst ? `About ${LEVELS[e.lv]}, estimated from how common the word is. It is not on a published CEFR list.` : `CEFR level ${LEVELS[e.lv]}` }, LEVELS[e.lv], e.lvEst ? h('small', 'est.') : null);
 }
+export const customTag = (e) => (E.isCustom(e) ? h('span.custom-tag', { title: 'You wrote this entry yourself' }, 'custom') : null);
 export function headword(e, tag = 'span') {
   const n = E.homograph(e);
   return h(tag + '.headword', E.shown(e), n ? h('sup', { 'aria-label': `meaning ${n}` }, String(n)) : null);
 }
-/** Coloured tabs on the edge of an entry, one per category, like the thumb tabs of a dictionary. */
+/** Colored tabs on the edge of an entry, one per category, like the thumb tabs of a dictionary. */
 export function edgeTabs(e) {
   const cats = feature('categories') ? C.forEntry(e) : [];
   return h('span.edge', { 'aria-hidden': 'true' }, cats.map((c) => h('i', { style: categoryVars(c) })));
@@ -30,8 +32,8 @@ export function entryRow(e, { compact = false, selecting = false, selected = fal
   const many = E.siblings(e).length > 1;
   const body = [edgeTabs(e),
     h('span.entry-main',
-      h('span.entry-top', headword(e), ipa ? h('span.ipa', ipa) : null, h('span.pos', e.pos.join(', ')), levelBadge(e),
-        p.fav ? h('span.mark.fav', { title: 'Favourite' }, icon('star', 16)) : null, p.hard ? h('span.mark.hard', { title: 'Marked as difficult' }, icon('flag', 16)) : null),
+      h('span.entry-top', headword(e), ipa ? h('span.ipa', ipa) : null, h('span.pos', e.pos.join(', ')), levelBadge(e), customTag(e),
+        p.fav ? h('span.mark.fav', { title: 'Favorite' }, icon('star', 16)) : null, p.hard ? h('span.mark.hard', { title: 'Marked as difficult' }, icon('flag', 16)) : null),
       h('span.entry-def', many ? h('b.label', e.label) : null, e.def),
       !compact && feature('categories') && e.cats?.length ? h('span.entry-tags', C.forEntry(e).map((c) => catTag(c))) : null)];
   if (selecting) return h('label.entry-row', { dataset: { id: e.id } }, h('input', { type: 'checkbox', checked: selected, 'aria-label': E.titleOf(e), onchange: (ev) => ontoggle(ev.target.checked) }), body);
@@ -71,7 +73,7 @@ export function wordsPage(ctx) {
     rows = E.search({ ...st, cats });
     const total = E.all().length;
     count.textContent = !total ? '' : rows.length === total ? plural(total, 'entry', 'entries') : `${rows.length.toLocaleString('en')} of ${plural(total, 'entry', 'entries')}`;
-    if (!total) clear(listBox, emptyState('Your dictionary is empty', 'Look up a word and it is saved here with all its meanings.', h('a.btn.primary', { href: '#/' }, 'Look up a word'), h('a.btn', { href: '#/backup' }, 'Import a list')));
+    if (!total) clear(listBox, emptyState('Your dictionary is empty', 'Look up a word and it is saved here with all its meanings.', h('a.btn.primary', { href: '#/' }, 'Look up a word'), createButton(), h('a.btn', { href: '#/backup' }, 'Import a list')));
     else if (!rows.length) clear(listBox, emptyState('Nothing matches', 'Try fewer filters or a shorter search.', button('Clear filters', () => { st.q = input.value = ''; st.flag = ''; st.level = 0; clearPicks(); drawTools(); draw(); })));
     else clear(listBox, listEl = lazyList(rows, (e) => entryRow(e, { selecting, selected: sel.has(e.id), ontoggle: (on) => { if (on) sel.add(e.id); else sel.delete(e.id); drawBulk(); } })));
     drawThumb();
@@ -111,9 +113,9 @@ export function wordsPage(ctx) {
   function drawTools() {
     clear(tools, h('div.search-inline', icon('search', 18), input),
       select(Object.entries(E.SORTS).map(([k, [l]]) => [k, l]), st.sort, (v) => { st.sort = v; draw(); }, { 'aria-label': 'Sort' }),
-      select([['', 'All words'], ['fav', 'Favourites'], ['hard', 'Difficult'], ['basic', 'Missing details']], st.flag, (v) => { st.flag = v; draw(); }, { 'aria-label': 'Show' }),
+      select([['', 'All words'], ['fav', 'Favorites'], ['hard', 'Difficult'], ['custom', 'Custom entries'], ['basic', 'Missing details']], st.flag, (v) => { st.flag = v; draw(); }, { 'aria-label': 'Show' }),
       select([[0, 'Any level'], ...LEVELS.slice(1).map((l, i) => [i + 1, l])], st.level, (v) => { st.level = +v; draw(); }, { 'aria-label': 'CEFR level' }),
-      button('Select', () => { selecting = !selecting; sel.clear(); draw(); }, { ico: 'check' }));
+      button('Select', () => { selecting = !selecting; sel.clear(); draw(); }, { ico: 'check' }), createButton());
   }
   drawTools();
   const filt = categoryFilter(ctx, () => { draw(); });

@@ -7,7 +7,8 @@ import * as store from '../core/store.js';
 import * as E from './entries.js';
 import * as C from '../categories/categories.js';
 import * as S from './sections.js';
-import { headword, levelBadge, edgeTabs } from './entry-list.js';
+import { headword, levelBadge, edgeTabs, customTag } from './entry-list.js';
+import { customForm } from './custom-form.js';
 import { moreMeanings, formOf } from '../search/search-page.js';
 import { LEVELS, POS_CODE } from '../dictionary/lexicon.js';
 import { settings, update, feature, dialect } from '../settings/settings.js';
@@ -43,29 +44,37 @@ export async function entryPage(ctx) {
     return h('header.entry-head', edgeTabs(e),
       sib.length > 1 ? h('nav.homographs', { 'aria-label': `Meanings of ${e.word}` }, sib.map((x) => h('a', { href: E.href(x), 'aria-current': x.id === id ? 'page' : null }, headword(x), h('span', x.label)))) : null,
       h('div.title-row',
-        h('h1', { dataset: { title: E.titleOf(e) } }, headword(e)),
+        h('h1' + (E.shown(e).length > 26 ? '.long' : ''), { dataset: { title: E.titleOf(e) } }, headword(e)),
         h('div.title-actions',
-          h('button.icon-btn.flag-fav', { type: 'button', 'aria-pressed': String(!!p.fav), title: 'Favourite', 'aria-label': 'Favourite', onclick: () => E.setPersonal(id, { fav: !E.personal(id).fav }) }, icon('star')),
+          h('button.icon-btn.flag-fav', { type: 'button', 'aria-pressed': String(!!p.fav), title: 'Favorite', 'aria-label': 'Favorite', onclick: () => E.setPersonal(id, { fav: !E.personal(id).fav }) }, icon('star')),
           h('button.icon-btn.flag-hard', { type: 'button', 'aria-pressed': String(!!p.hard), title: 'Mark as difficult', 'aria-label': 'Mark as difficult', onclick: () => E.setPersonal(id, { hard: !E.personal(id).hard }) }, icon('flag')),
           menuButton('More actions', () => [
-            { label: 'Update dictionary data', ico: 'refresh', run: () => { toast('Fetching the latest data.'); refresh(); } },
-            { label: 'Rename this meaning', ico: 'edit', run: rename },
+            E.isCustom(e) ? { label: 'Edit entry', ico: 'edit', run: edit } : { label: 'Update dictionary data', ico: 'refresh', run: () => { toast('Fetching the latest data.'); refresh(); } },
+            !E.isCustom(e) && { label: 'Rename this meaning', ico: 'edit', run: rename },
             { label: 'Split into two meanings', ico: 'split', run: splitDialog },
             E.siblings(e).length > 1 && { label: 'Merge with another meaning', ico: 'merge', run: mergeDialog },
-            { label: 'Find other meanings', ico: 'search', run: findOthers },
+            { label: E.isCustom(e) ? 'Look for dictionary meanings' : 'Find other meanings', ico: 'search', run: findOthers },
             { label: 'Delete', ico: 'trash', danger: true, run: del },
           ]))),
-      h('p.head-line', ipa ? h('span.ipa', ipa) : null, h('span.pos', e.pos.join(', ')), levelBadge(e), other ? h('span.other-spelling', `${other[0]}: `, h('b', other[1])) : null),
-      h('p.meaning-label', e.label, iconButton('edit', 'Rename this meaning', rename)),
-      d.via?.from && d.via.from.toLowerCase() !== e.word.toLowerCase() ? h('p.muted', `You searched for \u201c${d.via.from}\u201d, ${formOf(d.via.kind)} of ${e.word}.`) : null,
+      h('p.head-line', ipa ? h('span.ipa', ipa) : null, h('span.pos', e.pos.join(', ')), levelBadge(e), customTag(e), other ? h('span.other-spelling', `${other[0]}: `, h('b', other[1])) : null),
+      h('p.meaning-label', e.label, E.isCustom(e) ? null : iconButton('edit', 'Rename this meaning', rename)),
+      d.via?.kind === 'listed' ? h('p.muted', `You searched for \u201c${d.via.from}\u201d. Dictionaries list it as \u201c${e.word}\u201d.`) : d.via?.from && d.via.from.toLowerCase() !== e.word.toLowerCase() ? h('p.muted', `You searched for \u201c${d.via.from}\u201d, ${formOf(d.via.kind)} of ${e.word}.`) : null,
       S.audioRow(d, E.shown(e)),
+      E.isCustom(e) ? h('div.row.own-actions', button('Edit entry', edit, { ico: 'edit' }), h('span.muted', 'You wrote this entry yourself. '), h('button.link', { type: 'button', onclick: findOthers }, 'Look for dictionary meanings')) : null,
       e.status === 'basic' ? h('p.notice', icon('cloud', 18), 'These details come from the bundled dictionary because Wiktionary could not be reached. ', h('button.link', { type: 'button', onclick: () => refresh() }, 'Fetch full details')) : null);
   }
 
   // ---- actions
+  async function edit() {
+    if (!await customForm({ entry: E.get(id) })) return;
+    e = E.get(id);
+    d = await store.getDict(id);
+    draw();
+    document.title = `${E.titleOf(e)} | awesomeVocab`;
+  }
   async function rename() {
     const i = h('input', { type: 'text', value: e.label, maxLength: 60 });
-    await dialog({ title: 'Rename this meaning', body: h('div.form', field('Label', i, 'Shown in brackets after the word, for example bank (financial institution).')), actions: [{ label: 'Cancel' }, { label: 'Save', kind: 'primary', run: async () => {
+    await dialog({ title: 'Rename this meaning', body: h('div.form', field('Label', i, 'Shown in parentheses after the word, for example bank (financial institution).')), actions: [{ label: 'Cancel' }, { label: 'Save', kind: 'primary', run: async () => {
       const v = i.value.trim();
       if (!v) throw new Error('A label cannot be empty.');
       if (E.siblings(e).some((x) => x.id !== id && x.label.toLowerCase() === v.toLowerCase())) throw new Error('Another meaning already has that label.');
@@ -78,7 +87,7 @@ export async function entryPage(ctx) {
     if (total < 2) return toast('This entry has only one meaning, so there is nothing to split.');
     const picks = new Set();
     const label = h('input', { type: 'text', placeholder: 'Made from the first meaning if left empty' });
-    const newId = await dialog({ title: 'Split into two meanings', wide: true, body: h('div.form', h('p', 'Tick the meanings that should move to a new entry.'), d.parts.map((p, i) => h('fieldset.pick', h('legend', p.pos), p.senses.map((s, j) => h('label', h('input', { type: 'checkbox', onchange: (ev) => { const k = `${i}.${j}`; if (ev.target.checked) picks.add(k); else picks.delete(k); } }), h('span', s.def || s.sub?.[0]?.def))))), field('Label for the new entry (optional)', label)),
+    const newId = await dialog({ title: 'Split into two meanings', wide: true, body: h('div.form', h('p', 'Select the meanings that should move to a new entry.'), d.parts.map((p, i) => h('fieldset.pick', h('legend', p.pos), p.senses.map((s, j) => h('label', h('input', { type: 'checkbox', onchange: (ev) => { const k = `${i}.${j}`; if (ev.target.checked) picks.add(k); else picks.delete(k); } }), h('span', s.def || s.sub?.[0]?.def))))), field('Label for the new entry (optional)', label)),
       actions: [{ label: 'Cancel' }, { label: 'Split', kind: 'primary', run: async () => (await E.split(E.get(id), [...picks].map((k) => k.split('.').map(Number)), label.value)).id }] });
     if (newId) { toast('Split into two entries.', 'good'); go(`/word/${encodeURIComponent(newId)}`); }
     return null;
@@ -96,7 +105,7 @@ export async function entryPage(ctx) {
     try {
       const r = await E.otherMeanings(e);
       if (!ctx.alive()) return;
-      if (r.list.length) { extraBox.replaceChildren(moreMeanings(r.list)); extraBox.scrollIntoView({ block: 'center' }); } else toast(r.note || 'You already have every meaning the sources list.');
+      if (r.list.length) { extraBox.replaceChildren(moreMeanings(r.list)); extraBox.scrollIntoView({ block: 'center' }); } else toast(r.note || (r.known ? 'You already have every meaning the sources list.' : 'No dictionary source has this expression.'));
     } catch (err) { toast(err.message, 'error'); }
   }
   async function del() {

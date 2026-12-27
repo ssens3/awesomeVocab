@@ -29,7 +29,7 @@ export function init() {
 const MESSAGES = {
   'auth/popup-closed-by-user': '', 'auth/cancelled-popup-request': '', 'auth/user-cancelled': '',
   'auth/popup-blocked': 'Your browser blocked the Google window. Allow pop-ups for this site and try again.',
-  'auth/unauthorized-domain': `This address (${location.hostname}) is not on the authorised list. Add it in the Firebase console under Authentication, Settings, Authorised domains.`,
+  'auth/unauthorized-domain': `This address (${location.hostname}) is not on the authorized list. Add it in the Firebase console under Authentication, Settings, Authorized domains.`,
   'auth/operation-not-allowed': 'Google sign-in is not switched on. Enable it in the Firebase console under Authentication, Sign-in method.',
   'auth/configuration-not-found': 'Authentication is not set up in this Firebase project yet. Open Authentication in the Firebase console and press Get started.',
   'auth/network-request-failed': 'Google could not be reached. Check your connection and try again.',

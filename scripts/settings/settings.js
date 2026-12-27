@@ -6,6 +6,7 @@ import * as store from '../core/store.js';
 export const FEATURES = [
   ['audio', 'Pronunciation audio', 'Play buttons for recordings and the computer voice'],
   ['ipa', 'IPA', 'Phonetic transcriptions'],
+  ['ipaGuide', 'IPA page', 'The guide to the symbols and sounds of English'],
   ['etymology', 'Etymology', 'Where a word comes from'],
   ['formation', 'Word formation', 'Roots, prefixes and suffixes'],
   ['idioms', 'Idioms, phrases and their origins', ''],
@@ -28,7 +29,7 @@ export const DASHBOARD = [
   ['categories', 'Categories'],
   ['stats', 'Learning statistics'],
   ['due', 'Words needing review'],
-  ['favorites', 'Favourite words'],
+  ['favorites', 'Favorite words'],
 ];
 
 export const DEFAULTS = {

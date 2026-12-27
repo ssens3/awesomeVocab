@@ -3,7 +3,7 @@
 //   rest    your app files: network first, so an update on GitHub shows up at the next visit
 // Requests to other sites (Wiktionary, Firebase) are left alone.
 
-const APP = 'av-app-1';
+const APP = 'av-app-2'; // raised with each release, so files of the old one are cleared away
 const DATA = 'av-data-1'; // raise this number if you ever replace the files in data/
 
 self.addEventListener('install', () => self.skipWaiting());
@@ -43,7 +43,8 @@ self.addEventListener('fetch', (e) => {
     const c = await caches.open(APP);
     const key = request.mode === 'navigate' ? request.url.split(/[?#]/)[0] : request.url;
     try {
-      const r = await fetch(request);
+      // ask the server whether the file changed, so old and new files never mix after an update
+      const r = await fetch(request.mode === 'navigate' ? request.url : request, { cache: 'no-cache' });
       if (r.ok) c.put(key, r.clone());
       return r;
     } catch (err) {

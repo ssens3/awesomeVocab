@@ -5,7 +5,8 @@
 //
 // A draft is { summary, dict }: `summary` is the light part used in lists, `dict` the full data.
 
-import { cleanWord, uniq, overlap, tokens, slug, cap } from '../core/util.js';
+import { cleanWord, uniq, overlap, tokens, wordSlug, cap } from '../core/util.js';
+import { isPhrase, tightKey, looseKey, variants } from './phrases.js';
 import * as lexicon from './lexicon.js';
 import * as wt from './wiktionary.js';
 import { groupMeanings, groupsFromRecord, matchSense, isOld } from './meanings.js';
@@ -18,6 +19,7 @@ export const SOURCES = {
   varcon: { name: 'VarCon', license: 'permissive (SCOWL)', url: 'http://wordlist.aspell.net/varcon/' },
   ipadict: { name: 'ipa-dict', license: 'MIT', url: 'https://github.com/open-dict-data/ipa-dict' },
   britfone: { name: 'Britfone', license: 'MIT', url: 'https://github.com/JoseLlarena/Britfone' },
+  cmudict: { name: 'CMU Pronouncing Dictionary', license: 'permissive', url: 'https://github.com/cmusphinx/cmudict' },
   bigrams: { name: 'SymSpell bigram list', license: 'MIT', url: 'https://github.com/wolfgarbe/SymSpell' },
   wordfreq: { name: 'wordfreq', license: 'CC BY-SA 4.0', url: 'https://github.com/rspeer/wordfreq' },
 };
@@ -35,10 +37,12 @@ export async function lookup(input, { offline = false, gap = 300 } = {}) {
   let note = '';
   let page = null;
   let reached = !offline;
+  let near = [];
+  const phrase = isPhrase(asked);
 
   if (!offline) {
     try {
-      ({ page, word, via } = await resolve(asked, gap));
+      ({ page, word, via, near = [] } = await resolve(asked, gap));
     } catch (e) {
       if (!(e instanceof wt.SourceError)) throw e;
       reached = false;
@@ -47,6 +51,9 @@ export async function lookup(input, { offline = false, gap = 300 } = {}) {
   } else note = 'Looked up in the bundled dictionary only.';
 
   let rec = await lexicon.record(word);
+  if (!rec && !page && phrase) {
+    for (const v of variants(asked)) { rec = await lexicon.record(v); if (rec) { word = rec.word; if (tightKey(word) !== tightKey(asked)) via = { from: asked, kind: 'listed' }; break; } }
+  }
   if (!rec && !page) {
     // maybe an inflected form: try the simple endings against the bundled list
     const base = baseForm(asked.toLowerCase());
@@ -63,7 +70,7 @@ export async function lookup(input, { offline = false, gap = 300 } = {}) {
   let status = 'full';
   if (!found.groups.length && rec?.senses.length) { found = groupsFromRecord(rec); status = reached && !page ? 'full' : 'basic'; page = null; }
   if (!found.groups.length) {
-    return { word: asked, key: lexicon.canonicalKey(asked), via: null, status: 'none', reached, note, groups: [], more: [], suggestions: lexicon.nearMisses(asked) };
+    return { word: asked, key: lexicon.canonicalKey(asked), via: null, status: 'none', reached, note, groups: [], more: [], suggestions: phrase ? near : lexicon.nearMisses(asked) };
   }
   const ctx = { word, rec, page, spell, status, via, single: found.groups.length + found.more.length === 1 };
   const build = (g, i) => draft(g, i, ctx);
@@ -73,17 +80,20 @@ export async function lookup(input, { offline = false, gap = 300 } = {}) {
 /** Find the Wiktionary page, following "plural of ..." and "British spelling of ..." links. */
 async function resolve(asked, gap) {
   const low = asked.toLowerCase();
-  const tries = uniq([asked === low ? low : asked, low, cap(low), low.toUpperCase()]).slice(0, asked.includes(' ') ? 2 : 4);
   let raw = null;
-  for (const t of tries) {
-    if (t === low.toUpperCase() && low.length > 6) continue;
-    raw = await wt.fetchEnglish(t, { gap });
-    if (raw) break;
+  let near = [];
+  if (isPhrase(asked)) ({ raw, near } = await phrasePage(asked, gap));
+  else {
+    for (const t of uniq([asked === low ? low : asked, low, cap(low), low.toUpperCase()])) {
+      if (t === low.toUpperCase() && low.length > 6) continue;
+      raw = await wt.fetchEnglish(t, { gap });
+      if (raw) break;
+    }
   }
-  if (!raw) return { page: null, word: asked, via: null };
+  if (!raw) return { page: null, word: asked, via: null, near };
   let page = wt.parseEnglish(raw.html, raw.title);
   let word = raw.title;
-  let via = null;
+  let via = isPhrase(asked) && tightKey(word) !== tightKey(asked) ? { from: asked, kind: 'listed' } : null;
   for (let hop = 0; hop < 2; hop++) {
     const senses = page.etyms.flatMap((e) => e.parts.flatMap((p) => p.senses));
     const forms = senses.filter((s) => s.formOf);
@@ -96,6 +106,32 @@ async function resolve(asked, gap) {
     word = next.title;
   }
   return { page: page.etyms.length ? page : null, word, via };
+}
+
+/**
+ * The page for a phrase. Dictionaries file "a blessing in disguise" under "blessing in disguise" and
+ * "not my cup of tea" under "someone's cup of tea", so the likely titles are checked together first,
+ * then the site's own search finds titles that differ only in commas, apostrophes or capitals.
+ */
+async function phrasePage(asked, gap) {
+  const same = (t) => tightKey(t) === tightKey(asked);
+  const close = (t) => looseKey(t) === looseKey(asked);
+  const open = async (titles) => { for (const t of titles.slice(0, 3)) { const raw = await wt.fetchEnglish(t, { gap }); if (raw) return raw; } return null; };
+  let raw = null;
+  if (asked === asked.toLowerCase() && tightKey(asked) === looseKey(asked)) raw = await wt.fetchEnglish(asked, { gap });
+  if (!raw) raw = await open(await wt.existing(variants(asked), { gap }));
+  if (raw) return { raw, near: [] };
+  let titles = await wt.searchTitles(`intitle:"${tightKey(asked)}"`, { gap });
+  let hits = [...titles.filter(same), ...titles.filter((t) => !same(t) && close(t))];
+  if (!hits.length) {
+    titles = uniq([...titles, ...await wt.searchTitles(looseKey(asked), { gap })]);
+    hits = [...titles.filter(same), ...titles.filter((t) => !same(t) && close(t))];
+  }
+  raw = await open(hits);
+  // offer only titles that share most of the words, in plain English letters
+  const want = new Set(looseKey(asked).split(' ').filter((w) => w.length > 2));
+  const near = titles.filter((t) => /^[\x20-\x7e]+$/.test(t) && isPhrase(t) && !hits.includes(t) && [...want].filter((w) => looseKey(t).split(' ').includes(w)).length >= Math.max(1, want.size / 2)).slice(0, 5);
+  return { raw, near };
 }
 
 function baseForm(w) {
@@ -195,7 +231,7 @@ function draft(g, order, ctx) {
   return {
     dict,
     summary: clean({
-      id: `${slug(key)}_${g.sig}`, word, key, label: g.label, order, pos: uniq(parts.map((p) => p.pos)), def: short(def, 220),
+      id: `${wordSlug(key)}_${g.sig}`, word, key, label: g.label, order, pos: uniq(parts.map((p) => p.pos)), def: short(def, 220),
       us: sp.us, uk: sp.uk, ipaUs: pron.us?.[0]?.ipa, ipaUk: pron.uk?.[0]?.ipa || pron.gen?.[0]?.ipa,
       lv: best === 9 ? est : best, lvEst: best === 9 && !!est, status,
       links: uniq([...syn.slice(0, 8).map((x) => x.w), ...ant.slice(0, 4).map((x) => x.w), ...(dict.rel || []).slice(0, 8), ...singles.slice(0, 8)].filter((w) => !w.includes(' '))).slice(0, 24),

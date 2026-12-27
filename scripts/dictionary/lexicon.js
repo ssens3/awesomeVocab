@@ -50,7 +50,7 @@ function loadShard(i) {
   return shards.get(i);
 }
 
-/** Full record for a word, or null. Tries the usual capitalisations. */
+/** Full record for a word, or null. Tries the usual capitalizations. */
 export async function record(word) {
   await init();
   const w = word.trim();

@@ -164,3 +164,16 @@ tbody th { font-weight: 600; }
   .toolbar select { flex: 1 1 130px; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
+
+/* ---- custom entries and phrases ---- */
+.custom-tag { padding: 0 7px; border-radius: 5px; background: var(--accent-soft); color: var(--accent-text); font-size: .8rem; font-weight: 600; line-height: 1.6; white-space: nowrap; }
+.form-pair { display: grid; grid-template-columns: minmax(0, 3fr) minmax(170px, 2fr); gap: 18px; align-items: start; }
+.custom-form .already { margin-top: -6px; }
+.suggest-group + .suggest-group.create { margin-top: 4px; padding-top: 4px; border-top: 1px solid var(--line); }
+.not-found > * + * { margin-top: 18px; }
+.entry-head h1.long, .card-word.long { font-size: clamp(1.6rem, 1.3rem + 1.4vw, 2.3rem); line-height: 1.15; }
+.suggest [role="option"] .icon { align-self: center; color: var(--ink-2); }
+.suggest .create [role="option"] span { color: var(--ink); overflow-wrap: anywhere; }
+.under-search { margin-top: 10px !important; }
+.own-actions { margin-top: 14px; }
+@media (max-width: 560px) { .form-pair { grid-template-columns: minmax(0, 1fr); } }

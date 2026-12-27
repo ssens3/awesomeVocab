@@ -21,6 +21,7 @@ export async function extendedText(entries, { pos = true, notes = true, cats = t
     const p = E.personal(e.id);
     out.push(`${E.titleOf(e)} : ${oneLine(e.def)}`);
     if (pos) out.push(`    Part of speech: ${e.pos.join(', ')}`);
+    if (E.isCustom(e)) out.push('    Type: custom entry');
     if (spelling && e.us && e.uk) out.push(`    Spelling: ${e.us} (US), ${e.uk} (UK)${e.spellNote ? `, ${e.spellNote}` : ''}`);
     if (cats && e.cats?.length) out.push(`    Categories: ${C.forEntry(e).map((c) => c.name).join(', ')}`);
     if (senses) {
@@ -31,6 +32,7 @@ export async function extendedText(entries, { pos = true, notes = true, cats = t
     if (notes) {
       if (p.def) out.push(`    My definition: ${oneLine(p.def)}`);
       if (p.notes) out.push(`    My notes: ${oneLine(p.notes)}`);
+      for (const x of p.examples || []) out.push(`    My example: ${oneLine(x)}`);
     }
     out.push('');
   }

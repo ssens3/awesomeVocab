@@ -19,11 +19,11 @@ export function settingsPage(ctx) {
   const set = (f) => update(f).then(applyTheme);
   const s = settings();
   const colorRow = (key, label, hint) => {
-    const hex = h('input', { type: 'text', value: settings()[key], maxLength: 7, placeholder: 'palette colour', spellcheck: false, 'aria-label': `${label}, hex value` });
+    const hex = h('input', { type: 'text', value: settings()[key], maxLength: 7, placeholder: 'palette color', spellcheck: false, 'aria-label': `${label}, hex value` });
     const wheel = h('input', { type: 'color', value: settings()[key] || '#a9cdec', 'aria-label': label });
     const save = (v) => { hex.value = v; if (v) wheel.value = v; set({ [key]: v }); };
     wheel.onchange = () => save(wheel.value);
-    hex.onchange = () => { const v = hex.value.trim() ? toHex(hex.value) : ''; if (v === null) { toast('Use a hex colour such as #a9cdec.'); hex.value = settings()[key]; } else save(v); };
+    hex.onchange = () => { const v = hex.value.trim() ? toHex(hex.value) : ''; if (v === null) { toast('Use a hex color such as #a9cdec.'); hex.value = settings()[key]; } else save(v); };
     return h('div.field', h('span.label', label), h('div.inline', wheel, hex, button('Reset', () => save(''), { kind: 'quiet' })), h('small.hint', hint));
   };
   const palettes = h('div.palettes', { role: 'group', 'aria-label': 'Palette' });
@@ -56,7 +56,7 @@ export function settingsPage(ctx) {
     h('section.panel', h('h2', 'English'), segmented('Which English comes first', [['us', 'American'], ['uk', 'British']], s.dialect, (v) => update({ dialect: v })), h('p.muted', 'Decides the spelling, IPA and voice shown first. Both are always kept.')),
     h('section.panel', h('h2', 'Appearance'), h('div.form',
       h('div.field', h('span.label', 'Mode'), segmented('Mode', [['light', 'Light'], ['dark', 'Dark'], ['system', 'Same as device']], s.theme, (v) => set({ theme: v }).then(drawPal))),
-      h('div.field', h('span.label', 'Palette'), palettes), colorRow('accent', 'Accent colour', 'Buttons, links and highlights.'), colorRow('background', 'Background colour', 'Softened if text would be hard to read on it.'),
+      h('div.field', h('span.label', 'Palette'), palettes), colorRow('accent', 'Accent color', 'Buttons, links and highlights.'), colorRow('background', 'Background color', 'Softened if text would be hard to read on it.'),
       h('div.field', h('span.label', 'Background gradient'), grads),
       h('div.field', h('span.label', 'Spacing'), segmented('Spacing', [['comfortable', 'Comfortable'], ['compact', 'Compact']], s.density, (v) => set({ density: v }))),
       toggle('Collapse the side menu to icons', s.navCollapsed, (v) => set({ navCollapsed: v })))),

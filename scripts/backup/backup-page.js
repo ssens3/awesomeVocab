@@ -23,7 +23,7 @@ function exportBox() {
   const drawExtra = () => clear(extra, o.kind === 'extended' ? [['pos', 'Parts of speech'], ['notes', 'My notes and definitions'], ['cats', 'Categories'], ['senses', 'Every meaning, not only the first']].map(([k, l]) => h('label.check', h('input', { type: 'checkbox', checked: o[k], onchange: (e) => { o[k] = e.target.checked; } }), l)) : h('p.muted', 'One line per meaning: ', h('code', 'bank (financial institution) : a business that\u2026')));
   drawExtra();
   const pick = () => (o.what === 'all' ? E.all() : C.entriesIn(o.what));
-  return h('div', h('section.panel', h('h2', 'Full backup'), h('p', 'One JSON file with everything: words, meanings, notes, favourites, categories with their colours and covers, flashcard progress, history and settings.'),
+  return h('div', h('section.panel', h('h2', 'Full backup'), h('p', 'One JSON file with everything: words, meanings, notes, favorites, categories with their colors and covers, flashcard progress, history and settings.'),
     button('Download backup', async () => { const b = await fullBackup(); download(fileName('backup', 'json'), JSON.stringify(b), 'application/json'); toast(`Backup of ${plural(b.entries.length, 'entry', 'entries')} downloaded.`, 'good'); }, { kind: 'primary', ico: 'archive' })),
   h('section.panel', h('h2', 'Export as text'), h('div.form', field('Words', select([['all', 'My whole dictionary'], ...C.list().map((c) => [c.id, c.name])], 'all', (v) => { o.what = v; })), segmented('Format', [['basic', 'Basic'], ['extended', 'With details']], 'basic', (v) => { o.kind = v; drawExtra(); }), extra,
     h('div.row', button('Download text file', async () => { const l = pick(); if (!l.length) return toast('There is nothing to export there yet.'); download(fileName(o.what === 'all' ? 'dictionary' : slug(C.byId(o.what).name), 'txt'), o.kind === 'basic' ? basicText(l) : await extendedText(l, o)); return null; }, { ico: 'archive' }),
@@ -36,7 +36,7 @@ function importBox(ctx) {
   const read = async (f) => { try { const r = parseFile(await f.text(), f.name); if (r.kind === 'backup') previewBackup(r.data, out); else previewWords(r.items, out, ctx); } catch (e) { toast(e.message, 'error'); } };
   const drop = h('label.dropzone', { ondragover: (e) => { e.preventDefault(); drop.classList.add('over'); }, ondragleave: () => drop.classList.remove('over'), ondrop: (e) => { e.preventDefault(); drop.classList.remove('over'); if (e.dataTransfer.files[0]) read(e.dataTransfer.files[0]); } },
     h('b', 'Choose a file'), h('span', 'or drop it here. JSON backup, or a .txt list.'), h('input.sr', { type: 'file', accept: '.json,.txt,.csv,application/json,text/plain,text/csv', onchange: (e) => { if (e.target.files[0]) read(e.target.files[0]); e.target.value = ''; } }));
-  return h('section.panel', h('h2', 'Import'), drop, h('p.or', 'or paste a list'), area, h('p.muted', 'Separate words with commas or new lines. Lines with a definition keep your wording.'),
+  return h('section.panel', h('h2', 'Import'), drop, h('p.or', 'or paste a list'), area, h('p.muted', 'Separate words with commas or new lines. Lines with a definition keep your wording. Put a phrase that contains a comma in "double quotes".'),
     h('div.row', button('Check this list', () => { const items = parseText(area.value); if (!items.length) return toast('Paste some words first.'); return previewWords(items, out, ctx); }, { kind: 'primary' })), out);
 }
 

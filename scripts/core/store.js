@@ -8,7 +8,7 @@
 //   entries         one meaning of one word: summary fields + `dict` (the dictionary data)
 //   personal        your notes for an entry. Kept apart so refreshing `entries` cannot touch it
 //   cards           spaced-repetition state for an entry
-//   categories      name, colour, description ...
+//   categories      name, color, description ...
 //   categoryImages  compressed cover image for a category
 //   settings        one document, "app"
 //   studyHistory    one document per day and device with that day's reviews

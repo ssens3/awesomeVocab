@@ -59,7 +59,7 @@ export async function removeCategory(id) {
   if (store.get('categoryImages', id)) await store.remove('categoryImages', id);
   await store.remove('categories', id);
 }
-/** Set the categories of one entry by hand; automatic suggestions leave it alone afterwards. */
+/** Set the categories of one entry by hand; automatic suggestions leave it alone afterward. */
 export const setEntry = (e, cats) => store.put('entries', e.id, { ...e, cats: [...new Set(cats)], auto: false });
 export function addEntries(entries, catId) {
   return store.putMany(entries.filter((e) => !e.cats?.includes(catId)).map((e) => ({ col: 'entries', id: e.id, data: { ...e, cats: [...(e.cats || []), catId], auto: false } })));

@@ -21,7 +21,7 @@ export function decks() {
   return {
     due: { name: 'Due for review', get: F.queue, text: () => { const d = F.dueEntries().length, n = Math.min(F.newEntries().length, F.newAllowance()); return `${plural(d, 'word')} due, ${n} new`; } },
     all: { name: 'Whole dictionary', get: () => all },
-    favorites: { name: 'Favourites', get: () => all.filter((e) => E.personal(e.id).fav) },
+    favorites: { name: 'Favorites', get: () => all.filter((e) => E.personal(e.id).fav) },
     difficult: { name: 'Marked as difficult', get: () => all.filter((e) => E.personal(e.id).hard) },
     selected: { name: 'Selected words', get: () => picked().map(E.get).filter(Boolean) },
     recommended: { name: 'Recommended new words' },
@@ -175,7 +175,7 @@ export function sessionPage(ctx) {
     const ipa = feature('ipa') && (dialect() === 'uk' ? e.ipaUk || e.ipaUs : e.ipaUs || e.ipaUk);
     const p = E.personal(e.id);
     const audio = () => feature('audio') && iconButton('voice', 'Hear the word', async (ev) => { ev.stopPropagation(); const d = await getDict(e.id); const r = recordingFor(d, dialect()); if (r) playRecording(r, E.shown(e), dialect()); else speak(E.shown(e), dialect()); });
-    const wordSide = [h('p.card-word', headword(e)), ipa ? h('p.ipa', ipa) : null, h('p.pos', e.pos.join(', ')), h('div.row.center', audio())];
+    const wordSide = [h('p.card-word' + (E.shown(e).length > 26 ? '.long' : ''), headword(e)), ipa ? h('p.ipa', ipa) : null, h('p.pos', e.pos.join(', ')), h('div.row.center', audio())];
     const meanSide = [h('p.card-label', e.label), h('p.card-def', p.def || e.def), p.def ? h('p.muted', e.def) : null];
     const card = h('div.flash' + (shown ? '.shown' : ''), { tabIndex: 0, role: 'button', 'aria-label': shown ? 'Card, answer shown' : 'Card. Press to show the answer', onclick: (ev) => { if (!ev.target.closest('a,button')) flip(); } },
       h('div.flash-face', h('div.card-corner', levelBadge(e), stateTag(e)), rev ? meanSide : wordSide),
@@ -224,7 +224,7 @@ export function sessionPage(ctx) {
     clear(root, h('h1', 'Session finished'),
       h('p.lead', s.mode === 'new' ? `You added ${plural(ok, 'word')}.` : `${ok} of ${plural(done.length, 'answer')} right.`),
       missed.length ? h('div', h('h2', 'Worth another look'), h('ul.plain.missed', missed.map((e) => h('li', h('a', { href: E.href(e) }, E.titleOf(e)), h('span.muted', ` ${e.def}`))))) : null,
-      h('div.row', missed.length ? button('Practise these', () => begin({ source: 'all', mode: 'practice', ids: missed.map((e) => e.id), direction }), { kind: 'primary' }) : null,
+      h('div.row', missed.length ? button('Practice these', () => begin({ source: 'all', mode: 'practice', ids: missed.map((e) => e.id), direction }), { kind: 'primary' }) : null,
         mode !== 'new' ? button('Same deck again', () => (source === 'due' && !F.queue().length ? toast('Nothing else is due today.') : begin({ source, mode, direction })), {}) : null,
         h('a.btn', { href: '#/study' }, 'Back to Study')));
     return null;

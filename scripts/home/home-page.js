@@ -5,6 +5,7 @@ import { icon, button, iconButton, spinner, dialog, toast } from '../core/ui.js'
 import { go, query } from '../core/router.js';
 import * as E from '../entries/entries.js';
 import * as C from '../categories/categories.js';
+import { createCustom } from '../entries/custom-form.js';
 import { searchBar, categoryFilter } from '../search/search-bar.js';
 import { entryRow, levelBadge } from '../entries/entry-list.js';
 import { categoryCard } from '../categories/category-pages.js';
@@ -34,7 +35,7 @@ const PANELS = {
     return m.length ? panel('Recently studied', null, h('ul.plain.studied', m.map(([e, ev]) => h('li', icon(ev.ok ? 'check' : 'x', 16), h('a', { href: E.href(e) }, E.titleOf(e)), h('span.muted', `${ev.ok ? 'remembered' : 'forgotten'} ${ago(ev.t)}`))))) : null;
   },
   due() { const l = F.dueEntries().slice(0, 8); return l.length ? panel('Words needing review', null, h('div.rows', l.map((e) => entryRow(e, { compact: true })))) : null; },
-  favorites() { const l = E.search({ flag: 'fav', sort: 'new' }).slice(0, 6); return l.length ? panel('Favourite words', ['All favourites', '#/words?flag=fav'], h('div.rows', l.map((e) => entryRow(e, { compact: true })))) : null; },
+  favorites() { const l = E.search({ flag: 'fav', sort: 'new' }).slice(0, 6); return l.length ? panel('Favorite words', ['All favorites', '#/words?flag=fav'], h('div.rows', l.map((e) => entryRow(e, { compact: true })))) : null; },
   categories() { const n = C.counts(); const l = C.list().filter((c) => n.get(c.id)).sort((a, b) => n.get(b.id) - n.get(a.id)).slice(0, 4); return l.length ? panel('Categories', ['All categories', '#/categories'], h('div.cat-grid.small', l.map((c) => categoryCard(c, n.get(c.id), 'h3')))) : null; },
   stats() {
     if (!E.all().length) return null;
@@ -69,7 +70,7 @@ export function homePage(ctx) {
   };
   draw();
   ctx.on(['entries', 'personal', 'cards', 'categories', 'categoryImages', 'studyHistory', 'settings'], debounce(() => ctx.alive() && draw(), 80));
-  return h('div.page.home', h('section.hero', h('h1', { dataset: { title: 'Home' } }, 'What word did you meet?'), searchBar(ctx, { big: true }), categoryFilter(ctx)),
+  return h('div.page.home', h('section.hero', h('h1', { dataset: { title: 'Home' } }, 'What word did you meet?'), searchBar(ctx, { big: true }), h('p.muted.under-search', 'Words, phrases and idioms all work. Not in any dictionary? ', h('button.link', { type: 'button', onclick: () => createCustom() }, 'Create custom entry')), categoryFilter(ctx)),
     E.all().length ? null : h('p.welcome', 'Every word you look up is saved with its meanings, and turns into a flashcard. Separate several words with commas.'),
     box, h('div.row.center', button('Arrange this page', arrange, { kind: 'quiet', ico: 'panel' })));
 }

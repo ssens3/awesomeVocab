@@ -50,6 +50,26 @@ export async function playRecording(rec, text, region) {
   }
 }
 
+/**
+ * Play the first of these addresses that works. Resolves to false when none does; the caller decides
+ * what then. (Commons makes an mp3 of every upload; until it has, only the original file exists.)
+ */
+export async function playFirst(urls) {
+  for (const u of urls) {
+    try {
+      player?.pause();
+      globalThis.speechSynthesis?.cancel();
+      player = new Audio(u);
+      await player.play();
+      return true;
+    } catch { /* try the next one */ }
+  }
+  return false;
+}
+const COMMONS = 'https://upload.wikimedia.org/wikipedia/commons/';
+/** Addresses of a Commons recording given as "a/a9/En-us-ship.ogg". */
+export const commonsAudio = (path) => { const f = path.split('/').map(encodeURIComponent).join('/'); return [`${COMMONS}transcoded/${f}/${f.split('/').pop()}.mp3`, COMMONS + f]; };
+
 /** Best available audio for a word in a dialect. */
 export function pronounce(dict, text, region) {
   const rec = recordingFor(dict, region);

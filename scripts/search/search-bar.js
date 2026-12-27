@@ -1,11 +1,12 @@
 // The search box: looks words up, completes from your dictionary, and filters by category.
 
-import { h, clear, splitWords, wordProblem, cleanWord, uid } from '../core/util.js';
+import { h, clear, readQuery, wordProblem, cleanWord, uid } from '../core/util.js';
 import { icon, catTag, toast } from '../core/ui.js';
 import { go, query } from '../core/router.js';
 import * as E from '../entries/entries.js';
 import * as C from '../categories/categories.js';
 import * as lexicon from '../dictionary/lexicon.js';
+import { createCustom } from '../entries/custom-form.js';
 import { feature } from '../settings/settings.js';
 
 // Shared by every search box, so the filter you set on Home still applies in the top bar.
@@ -15,7 +16,7 @@ export function togglePick(id) { if (picked.has(id)) picked.delete(id); else pic
 export function clearPicks() { picked.clear(); redraws.forEach((f) => f()); }
 export const activePicks = () => (feature('categories') ? [...picked].filter((id) => C.byId(id)) : []);
 
-/** The row of category tags. Colours come from the category itself through catTag(). */
+/** The row of category tags. Colors come from the category itself through catTag(). */
 export function categoryFilter(ctx, onchange) {
   const box = h('div.cat-filter', { role: 'group', 'aria-label': 'Filter by category' });
   const draw = () => {
@@ -34,7 +35,7 @@ export function categoryFilter(ctx, onchange) {
 
 export function searchBar(ctx, { big = false } = {}) {
   const lid = 'l' + uid();
-  const input = h('input', { type: 'text', autocomplete: 'off', autocapitalize: 'none', spellcheck: true, enterKeyHint: 'search', role: 'combobox', 'aria-expanded': 'false', 'aria-controls': lid, 'aria-autocomplete': 'list', 'aria-label': 'Look up a word', placeholder: big ? 'poignant, or several: ephemeral, ubiquitous' : 'Look up a word' });
+  const input = h('input', { type: 'text', autocomplete: 'off', autocapitalize: 'none', spellcheck: true, enterKeyHint: 'search', role: 'combobox', 'aria-expanded': 'false', 'aria-controls': lid, 'aria-autocomplete': 'list', 'aria-label': 'Look up a word or phrase', placeholder: big ? 'poignant, or bite the bullet' : 'Look up a word or phrase' });
   const drop = h('div.suggest', { id: lid, role: 'listbox', hidden: true });
   const err = h('p.form-error', { role: 'alert' });
   const badge = h('button.filter-on', { type: 'button', hidden: true, onclick: () => clearPicks() });
@@ -56,24 +57,27 @@ export function searchBar(ctx, { big = false } = {}) {
     if (last.length < 2) return close();
     const many = /[,;]/.test(typed);
     const cats = activePicks();
-    const mine = many ? [] : E.search({ q: last, cats }).slice(0, 6);
+    // with commas, still offer a saved phrase that contains them ("when in Rome, do as the Romans do")
+    const mine = many ? E.search({ q: cleanWord(typed), cats }).slice(0, 3) : E.search({ q: last, cats }).slice(0, 6);
     const saved = new Set(E.all().map((e) => e.word.toLowerCase()));
     const more = lexicon.complete(last, 12).filter((w) => !saved.has(w)).slice(0, many ? 5 : 4);
     const set = (w) => { input.value = many ? typed.replace(/[^,;]*$/, ' ' + w).trim() : w; close(); if (!many) submit(); else input.focus(); };
-    if (!mine.length && !more.length) return close();
+    const whole = many ? '' : last;
     clear(drop,
       mine.length ? h('div.suggest-group', { role: 'group', 'aria-label': 'In your dictionary' }, h('div.suggest-head', cats.length ? 'In your dictionary, filtered' : 'In your dictionary'), mine.map((e) => option(() => { close(); input.value = ''; go(E.href(e).slice(1)); }, h('b', E.shown(e)), h('span', e.label)))) : null,
-      more.length ? h('div.suggest-group', { role: 'group', 'aria-label': 'Look up' }, h('div.suggest-head', many ? 'Complete' : 'New words'), more.map((w) => option(() => set(w), h('b', w)))) : null);
+      more.length ? h('div.suggest-group', { role: 'group', 'aria-label': 'Look up' }, h('div.suggest-head', many ? 'Complete' : 'New words'), more.map((w) => option(() => set(w), h('b', w)))) : null,
+      whole ? h('div.suggest-group.create', { role: 'group', 'aria-label': 'Your own' }, option(() => { close(); input.value = ''; createCustom(whole); }, icon('edit', 18), h('span', 'Create custom entry for ', h('b', whole)))) : null);
+    if (!rows.length) return close();
     drop.hidden = false;
     input.setAttribute('aria-expanded', 'true');
   }
 
   function submit() {
-    const words = splitWords(input.value);
+    const { words } = readQuery(input.value);
     const cats = activePicks();
     if (!words.length) {
       if (cats.length) return go('/words' + query({ cats }));
-      err.textContent = 'Type a word first.';
+      err.textContent = 'Type a word or phrase first.';
       return input.focus();
     }
     const bad = words.length === 1 && wordProblem(words[0]);
@@ -81,12 +85,19 @@ export function searchBar(ctx, { big = false } = {}) {
     if (words.length > 50) { err.textContent = 'That is more than 50 words. Use Import for long lists.'; return; }
     close();
     input.blur();
-    const q = words.join(', ');
+    const q = input.value.trim(); // sent as typed, so the results page can tell a phrase with commas from a list
     input.value = '';
     go('/search' + query({ q, cats, t: Date.now().toString(36) }));
   }
 
   input.addEventListener('input', suggest);
+  input.addEventListener('paste', (e) => { // a one-line box would glue pasted lines together
+    const t = e.clipboardData?.getData('text') || '';
+    if (!/[\r\n]/.test(t.trim())) return;
+    e.preventDefault();
+    input.setRangeText(t.trim().replace(/\s*[\r\n]+\s*/g, '; '), input.selectionStart, input.selectionEnd, 'end');
+    suggest();
+  });
   input.addEventListener('focus', () => { if (input.value) suggest(); });
   input.addEventListener('blur', () => setTimeout(close, 120));
   input.addEventListener('keydown', (e) => {

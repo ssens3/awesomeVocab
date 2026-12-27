@@ -7,6 +7,8 @@ import * as lexicon from '../dictionary/lexicon.js';
 import { explain, SOURCES } from '../dictionary/lookup.js';
 import { recordingFor, playRecording, speak, commonsPage } from '../dictionary/audio.js';
 import { wordLink } from '../search/search-bar.js';
+import { soundsIn, soundById, symbol } from '../ipa/sounds.js';
+import { soundHref } from '../ipa/ipa-page.js';
 import { feature, dialect } from '../settings/settings.js';
 
 const NAME = { us: 'American', uk: 'British' };
@@ -29,17 +31,18 @@ export function meanings(d, entry, { onsplit } = {}) {
   let n = 0;
   return h('div.meanings', d.parts.map((p) => {
     const live = p.senses.filter((s) => !s.old), old = p.senses.filter((s) => s.old);
-    const draw = (s) => senseItem(s, ++n);
+    const draw = (s) => senseItem(s, ++n, entry?.custom || entry?.status === 'own');
     return h('section.part',
       h('h3', h('i', p.pos), p.gram?.length ? h('span.gram', p.gram.join(', ')) : null),
       more(live, 7, draw, h('ol.senses')),
       old.length ? h('details.old', h('summary', `Older or rare uses (${old.length})`), h('ol.senses', old.map(draw))) : null);
   }), onsplit ? h('div.row', onsplit) : null);
 }
-function senseItem(s, n) {
+function senseItem(s, n, custom) {
   const tags = [];
   if (s.fig) tags.push(h('span.sense-tag.fig', { title: 'Used in a non-literal way' }, 'figurative'));
   if (s.lit) tags.push(h('span.sense-tag', 'literal'));
+  if (s.own && !custom) tags.push(h('span.sense-tag', 'your own'));
   for (const l of s.labels || []) if (!/^(figurative|figuratively|literal|literally)$/i.test(l)) tags.push(h('span.sense-tag' + ((s.reg || []).includes(l) ? '.region' : ''), l));
   return h('li', { value: n }, s.def ? h('p.def', tags.length ? h('span.sense-tags', tags) : null, s.def) : tags.length ? h('p.def', h('span.sense-tags', tags)) : null,
     s.sub?.length ? h('ol.subsenses', s.sub.map((x) => h('li', (x.labels || []).map((l) => h('span.sense-tag', l)), x.def))) : null);
@@ -59,7 +62,7 @@ export function pronunciation(d, word) {
   const rec = (p.audio || []);
   return h('div', audioRow(d, word, { big: true }),
     h('p.muted', 'A recording is a real person, from Wikimedia Commons. The computer voice is your device reading the word aloud, so it can be wrong.'),
-    rec.length ? h('div', h('h3.sub', 'All recordings'), h('ul.plain', rec.map((a) => h('li', h('button.link', { type: 'button', onclick: () => playRecording(a, word, a.region || 'us') }, a.label || 'Unlabelled accent'), ' ', a.file ? h('a.src', { href: commonsPage(a.file), target: '_blank', rel: 'noopener' }, 'speaker and licence') : null)))) : h('p', 'No dictionary recording is available for this word.'),
+    rec.length ? h('div', h('h3.sub', 'All recordings'), h('ul.plain', rec.map((a) => h('li', h('button.link', { type: 'button', onclick: () => playRecording(a, word, a.region || 'us') }, a.label || 'Unlabeled accent'), ' ', a.file ? h('a.src', { href: commonsPage(a.file), target: '_blank', rel: 'noopener' }, 'speaker and license') : null)))) : h('p', 'No dictionary recording is available for this word.'),
     p.hyph ? h('p', h('b', 'Syllables: '), p.hyph) : null, p.rhy ? h('p', h('b', 'Rhymes: '), h('span.ipa', p.rhy)) : null,
     p.hom?.length ? h('p', h('b', 'Sounds the same as: '), join(p.hom.map((w) => wordLink(w)))) : null);
 }
@@ -70,7 +73,10 @@ export function ipa(d) {
   const p = d.pron || {};
   if (!p.us && !p.uk && !p.gen && !p.other) return null;
   const line = (label, list) => h('div.ipa-line', h('dt', label), h('dd', list?.length ? list.map((x) => h('span.ipa-item', h('span.ipa', x.ipa), x.q ? h('small', x.q) : null, x.l ? h('small', x.l) : null, x.s ? srcLink(x.s) : null)) : h('span.muted', 'not available')));
-  return h('dl.ipa-list', order().map((r) => line(NAME[r], p[r])), p.gen ? line('No accent given', p.gen) : null, p.other ? line('Other accents', p.other) : null);
+  const acc = order().find((r) => p[r]?.length);
+  const ids = acc && feature('ipaGuide') ? uniq(soundsIn(p[acc][0].ipa, acc)) : [];
+  return h('div', h('dl.ipa-list', order().map((r) => line(NAME[r], p[r])), p.gen ? line('No accent given', p.gen) : null, p.other ? line('Other accents', p.other) : null),
+    ids.length ? h('p.sound-chips', h('span.muted', `Sounds in the ${NAME[acc]} pronunciation:`), ids.map((id) => { const x = soundById(id); return h('a.sound-chip', { href: soundHref(id, acc), title: `About /${symbol(x, acc)}/`, 'aria-label': `About the sound ${symbol(x, acc)}` }, symbol(x, acc)); })) : null);
 }
 
 // ---- 5. American and British English ------------------------------------------------------------------------

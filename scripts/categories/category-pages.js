@@ -12,7 +12,7 @@ import { lazyList, entryRow } from '../entries/entry-list.js';
 import { feature } from '../settings/settings.js';
 import { exportCategory } from '../backup/backup-page.js';
 
-/** 16:9 cover: your image, or a plate with the category's colour and initial. */
+/** 16:9 cover: your image, or a plate with the category's color and initial. */
 export function cover(cat, { title = false } = {}) {
   const img = store.get('categoryImages', cat.id)?.data;
   const style = categoryVars(cat);
@@ -84,7 +84,7 @@ function addWords(id) {
     clear(box, rows.length ? rows.map((e) => h('label', h('input', { type: 'checkbox', checked: chosen.has(e.id), onchange: (ev) => { if (ev.target.checked) chosen.add(e.id); else chosen.delete(e.id); } }), h('span', h('b', E.titleOf(e)), h('small.muted', ` ${e.def}`)))) : h('p.muted', E.all().length ? 'Every matching word is already here.' : 'Your dictionary is empty.'));
   };
   draw();
-  return dialog({ title: `Add words to ${C.byId(id).name}`, wide: true, body: h('div.form', q, box), actions: [{ label: 'Cancel' }, { label: 'Add', kind: 'primary', run: async () => { if (!chosen.size) throw new Error('Tick at least one word.'); await C.addEntries([...chosen].map(E.get), id); toast(`${plural(chosen.size, 'word')} added.`, 'good'); return true; } }] });
+  return dialog({ title: `Add words to ${C.byId(id).name}`, wide: true, body: h('div.form', q, box), actions: [{ label: 'Cancel' }, { label: 'Add', kind: 'primary', run: async () => { if (!chosen.size) throw new Error('Select at least one word.'); await C.addEntries([...chosen].map(E.get), id); toast(`${plural(chosen.size, 'word')} added.`, 'good'); return true; } }] });
 }
 
 /** Create or edit. Resolves with the category id when saved. */
@@ -98,8 +98,8 @@ export function editCategory(id) {
   const canvas = h('canvas.cover-canvas', { 'aria-label': 'Cover preview. Drag to choose the visible part.' });
   const name = h('input', { type: 'text', value: f.name, maxLength: 40, oninput: () => { f.name = name.value; draw(); } });
   const hexIn = h('input', { type: 'text', value: f.color, maxLength: 7, spellcheck: false, oninput: () => { const v = toHex(hexIn.value); hexIn.setAttribute('aria-invalid', String(!v)); if (v) setColor(v, hexIn); } });
-  const wheel = h('input', { type: 'color', value: f.color, 'aria-label': 'Pick a colour', oninput: () => setColor(wheel.value, wheel) });
-  const wheel2 = h('input', { type: 'color', value: f.color2 || mix(f.color, '#ffffff', 0.5), 'aria-label': 'Second colour', oninput: () => { f.color2 = wheel2.value; draw(); } });
+  const wheel = h('input', { type: 'color', value: f.color, 'aria-label': 'Pick a color', oninput: () => setColor(wheel.value, wheel) });
+  const wheel2 = h('input', { type: 'color', value: f.color2 || mix(f.color, '#ffffff', 0.5), 'aria-label': 'Second color', oninput: () => { f.color2 = wheel2.value; draw(); } });
   const presets = h('div.swatches');
   function setColor(v, from) { f.color = v; if (from !== hexIn) hexIn.value = v; if (from !== wheel) wheel.value = v; hexIn.setAttribute('aria-invalid', 'false'); draw(); }
   function draw() {
@@ -136,10 +136,10 @@ export function editCategory(id) {
   return dialog({
     title: id ? 'Edit category' : 'New category', wide: true,
     body: h('div.edit-cat', h('div', preview, tools, h('p.muted', 'How the tag looks:'), sample),
-      h('div.form', field('Name', name), h('div.field', h('span.label', 'Colour'), presets, h('div.inline', wheel, hexIn)),
-        h('label.check', grad, 'Blend the cover into a second colour', wheel2), h('small.hint', 'The blend is only for the cover. Tags and filters always use the main colour.'),
+      h('div.form', field('Name', name), h('div.field', h('span.label', 'Color'), presets, h('div.inline', wheel, hexIn)),
+        h('label.check', grad, 'Blend the cover into a second color', wheel2), h('small.hint', 'The blend is only for the cover. Tags and filters always use the main color.'),
         field('Description', h('input', { type: 'text', value: f.description, maxLength: 120, oninput: (e) => { f.description = e.target.value; } })),
-        field('Suggest for new words that mention', h('input', { type: 'text', value: f.keywords, maxLength: 200, placeholder: 'cook, kitchen, flavour', oninput: (e) => { f.keywords = e.target.value; } }), 'Optional, separated by commas. New words whose definition contains one of these get this category.'))),
+        field('Suggest for new words that mention', h('input', { type: 'text', value: f.keywords, maxLength: 200, placeholder: 'cook, kitchen, flavor', oninput: (e) => { f.keywords = e.target.value; } }), 'Optional, separated by commas. New words whose definition contains one of these get this category.'))),
     actions: [{ label: 'Cancel' }, { label: id ? 'Save changes' : 'Create category', kind: 'primary', run: async () => {
       const n = f.name.trim();
       if (!n) throw new Error('Give the category a name.');

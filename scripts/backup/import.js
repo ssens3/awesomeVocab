@@ -31,12 +31,15 @@ export function parseText(text) {
   for (const raw of text.split(/\r?\n/)) {
     if (!raw.trim()) { cur = null; continue; }
     if (/^\s{2,}|^\t/.test(raw) && cur) {                       // details from the extended export
-      const m = /^\s*(My notes|My definition|Part of speech):\s*(.+)$/.exec(raw);
-      if (m) cur[{ 'My notes': 'notes', 'My definition': 'own', 'Part of speech': 'pos' }[m[1]]] = m[2].trim();
+      const m = /^\s*(My notes|My definition|Part of speech|My example|Type):\s*(.+)$/.exec(raw);
+      if (m?.[1] === 'My example') (cur.examples ||= []).push(m[2].trim());
+      else if (m?.[1] === 'Type') cur.custom = /custom/i.test(m[2]);
+      else if (m) cur[{ 'My notes': 'notes', 'My definition': 'own', 'Part of speech': 'pos' }[m[1]]] = m[2].trim();
       continue;
     }
     const m = /^(.+?)(?:\s*\(([^)]*)\))?\s+[:\u2013\u2014-]\s+(.+)$/.exec(raw.trim()) || /^([^:,]+?)(?:\s*\(([^)]*)\))?\s*:\s*(.+)$/.exec(raw.trim());
-    if (m && !m[1].includes(',')) { cur = { word: cleanWord(m[1]), label: (m[2] || '').trim(), def: m[3].trim() }; items.push(cur); continue; }
+    // our own export writes " : ", and there a comma belongs to the phrase
+    if (m && (!m[1].includes(',') || (/^.+? : ./.test(raw) && m[1].includes(' ')))) { cur = { word: cleanWord(m[1]), label: (m[2] || '').trim(), def: m[3].trim() }; items.push(cur); continue; }
     cur = null;
     for (const w of splitWords(raw)) {
       const p = /^(.+?)\s*\(([^)]+)\)?$/.exec(w);
@@ -74,7 +77,7 @@ export function compareBackup(b) {
 
 /**
  * policy  'keep'     entries you already have stay exactly as they are (default)
- *         'fill'     also add notes, favourites and progress where yours are empty
+ *         'fill'     also add notes, favorites and progress where yours are empty
  *         'replace'  the backup wins (only after the person has confirmed)
  */
 export async function restore(b, { policy = 'keep', settings = false } = {}, onprogress = () => {}) {
@@ -151,6 +154,11 @@ export async function importItem(item, { gap = 1200, offline = false } = {}) {
     const r = await E.addWord(item.word, { gap, offline });
     return { state: r.status, entries: r.entries, note: r.status === 'none' ? r.note || '' : r.basic ? 'Saved with the bundled details.' : '' };
   }
+  if (item.custom && item.def) { // exported from an entry you wrote: bring it back as it was
+    const r = await E.addCustom({ word: item.word, label: item.label || '', pos: (item.pos || 'other').split(',')[0], def: item.def, examples: item.examples || [], notes: item.notes || '' });
+    if (r.status === 'exists') await addNotes(r.entries[0], item);
+    return { state: r.status, entries: r.entries, note: '' };
+  }
   const have = E.findByWord(item.word);
   const mine = [];
   for (const e of have) mine.push({ x: e, label: e.label, dict: await store.getDict(e.id) });
@@ -197,5 +205,6 @@ async function addNotes(e, item) {
   const f = {};
   if (item.notes && !p.notes) f.notes = item.notes;
   if (item.own && !p.def) f.def = item.own;
+  if (item.examples?.length && !p.examples?.length) f.examples = item.examples;
   if (Object.keys(f).length) await E.setPersonal(e.id, f);
 }
