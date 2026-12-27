@@ -9,6 +9,8 @@ import * as E from './entries.js';
 import * as C from '../categories/categories.js';
 import { guessType, isPhrase } from '../dictionary/phrases.js';
 import { feature } from '../settings/settings.js';
+import * as quota from '../quota/quota.js';
+import { limitNotice } from '../quota/meter.js';
 
 /** Open the form. Pass `word` to start a new entry, or `entry` to edit one. Resolves with the saved id. */
 export async function customForm({ word = '', entry = null } = {}) {
@@ -34,12 +36,17 @@ export async function customForm({ word = '', entry = null } = {}) {
   drawCats();
 
   const already = h('p.notice.already', { role: 'status', hidden: true });
+  const count = h('div', { hidden: true });
   let close = () => {};
   const check = () => {
     const v = w.value;
     if (!touched) type.value = guessType(v || 'x');
     const list = cleanWord(v).length > 1 ? uniq([...E.findByWord(v), ...E.closeMatches(v)], (e) => e.id).filter((e) => e.id !== entry?.id) : [];
     already.hidden = !list.length;
+    // does saving use one of today's new words?
+    const uses = quota.info().counted && cleanWord(v) && !E.findByWord(v).some((e) => e.id !== entry?.id) && (!entry || cleanWord(v).toLowerCase() !== entry.word.toLowerCase());
+    count.hidden = !uses || (!entry && !quota.isFull());
+    if (!count.hidden) clear(count, quota.isFull() ? limitNotice() : h('p.muted', 'A changed word counts as one of today\u2019s new words.'));
     if (list.length) clear(already, h('span', 'Already in your dictionary: ', list.slice(0, 4).map((e, i) => [i ? ', ' : '', h('a', { href: E.href(e), onclick: () => close() }, `${E.shown(e)} (${e.label})`)]), '. Saving adds another meaning.'));
   };
   w.addEventListener('input', debounce(check, 150));
@@ -51,8 +58,9 @@ export async function customForm({ word = '', entry = null } = {}) {
     if (bad) { w.focus(); throw new Error(bad); }
     if (!def.value.trim()) { def.focus(); throw new Error('Write a meaning first. It is the answer side of the flashcard.'); }
     if (entry) { await E.updateCustom(entry.id, read()); toast('Changes saved.', 'good'); return entry.id; }
+    const used = quota.info().used;
     const r = await E.addCustom(read());
-    toast(r.status === 'exists' ? 'You already have that meaning, so nothing was added.' : 'Entry created.', r.status === 'exists' ? 'info' : 'good');
+    toast(r.status === 'exists' ? 'You already have that meaning, so nothing was added.' : `Entry created.${quota.info().used !== used ? quota.usedNote() : ''}`, r.status === 'exists' ? 'info' : 'good');
     return r.entries[0].id;
   };
   return dialog({
@@ -61,7 +69,7 @@ export async function customForm({ word = '', entry = null } = {}) {
       close = c;
       return h('div.form.custom-form',
         entry ? null : h('p.muted', 'For anything you want to learn, whether or not a dictionary has it.'),
-        h('div.form-pair', field('Word or phrase', w), field('Part of speech or type', type)), already,
+        h('div.form-pair', field('Word or phrase', w), field('Part of speech or type', type)), already, count,
         field('Meaning', def),
         field('Example sentences (optional)', ex, 'One per line.'),
         field('Personal notes (optional)', notes),

@@ -9,6 +9,7 @@ import { suggest } from '../categories/categories.js';
 import { cleanWord, wordKey, collator, slug, wordSlug, uid, uniq } from '../core/util.js';
 import { isPhrase, tightKey, looseKey } from '../dictionary/phrases.js';
 import { dialect } from '../settings/settings.js';
+import * as quota from '../quota/quota.js';
 
 export const all = () => store.all('entries');
 export const get = (id) => store.get('entries', id);
@@ -70,8 +71,41 @@ async function addWordOnce(input, opts) {
     if (also.length) await store.putMany(have.map((e) => ({ col: 'entries', id: e.id, data: { ...e, also: uniq([...(e.also || []), ...also]) } })));
     return { status: 'exists', word: r.word, via: r.via, entries: have.map((e) => get(e.id)), more: [], note: '' };
   }
-  const entries = await saveDrafts(r.groups, also.length ? { also } : {});
+  let entries;
+  try { entries = await saveDrafts(r.groups, also.length ? { also } : {}); } catch (e) { e.found = r; throw e; } // the page can still show what it means
   return { status: 'added', word: r.word, via: r.via, entries, more: r.more, note: r.note, basic: r.status === 'basic' };
+}
+
+/**
+ * Count new words before they are saved, and give each entry its proof of that for firestore.rules:
+ *   day   the list the word is on
+ *   from  another entry of the same word, when that one was saved before words were counted
+ * Another meaning of a saved word is free. Throws LimitError without room for all; with `partial`,
+ * returns the items that have to stay out. For the owner this does nothing.
+ */
+export async function admit(items, { partial = false } = {}) {
+  if (!items.length || !await quota.counts()) return new Set();
+  const known = new Map();
+  for (const e of all()) if (!known.get(e.key)?.day) known.set(e.key, e);
+  const guest = quota.isGuest();
+  const fresh = [];
+  for (const i of items) {
+    const old = get(i.id);
+    const twin = old?.key === i.data.key ? old : known.get(i.data.key);
+    if (!twin) { fresh.push(i); continue; }
+    if (quota.nameOf(twin) !== quota.nameOf(i.data)) i.data.word = twin.word; // "grey" joins "gray"
+    if (guest) continue;
+    const proof = twin.day ? { day: twin.day } : { from: twin.from || (twin.id === i.id ? undefined : twin.id) };
+    delete i.data.day; delete i.data.from;
+    Object.assign(i.data, proof);
+  }
+  const first = new Map();
+  for (const { data } of fresh) { const f = first.get(data.key); if (!f) first.set(data.key, data); else if (quota.nameOf(f) !== quota.nameOf(data)) data.word = f.word; }
+  const todo = fresh.filter((i) => !i.data.day);
+  const { day, refused } = await quota.claim(todo.map((i) => quota.nameOf(i.data)), { partial });
+  const out = new Set();
+  for (const i of todo) if (refused.includes(quota.nameOf(i.data))) out.add(i); else if (day) i.data.day = day;
+  return out;
 }
 
 export async function saveDrafts(drafts, extra = {}) {
@@ -82,6 +116,7 @@ export async function saveDrafts(drafts, extra = {}) {
     const cats = suggest(d.summary, d.dict);
     return { col: 'entries', id, dict: d.dict, data: { ...d.summary, id, cats, auto: true, added: now, spellNote: d.dict.sp?.note, ...extra } };
   });
+  await admit(items);
   await store.putMany(items);
   return items.map((i) => get(i.id));
 }
@@ -138,6 +173,12 @@ export async function updateCustom(id, { word, label = '', pos, def, examples = 
   if (typed) data.labelEdited = true; else delete data.labelEdited;
   if (key !== e.key) data.order = all().filter((x) => x.id !== id && x.key === key).length;
   if (cats) { data.cats = uniq(cats); if (String(data.cats) !== String(e.cats || [])) data.auto = false; }
+  if (quota.nameOf(data) !== quota.nameOf(e) && await quota.counts()) { // a different word counts as a new one
+    delete data.day; delete data.from;
+    const twin = all().find((x) => x.id !== id && (quota.isGuest() ? x.key === key : quota.nameOf(x) === quota.nameOf(data)));
+    if (!twin && !(quota.isGuest() && key === e.key)) { const { day } = await quota.claim([quota.nameOf(data)]); if (day) data.day = day; }
+    if (twin && !quota.isGuest()) { if (twin.day) data.day = twin.day; else data.from = twin.from || twin.id; }
+  }
   await store.putMany([{ col: 'entries', id, data, dict: { ...(d || { v: 1, src: [{ k: 'own' }], status: 'own' }), word, parts, at: Date.now() } }]);
   await setNotes(id, { notes, examples });
   return get(id);
@@ -186,9 +227,10 @@ export async function refresh(entry) {
   const drafts = [...r.groups, ...r.more];
 
   // Saved from the bundled dictionary and never touched: simply replace with the full entries
-  if (mine.every((e) => e.status === 'basic' && untouched(e))) {
-    await store.remove('entries', mine.map((e) => e.id));
+  // (save first, remove after: the new entries take over the old ones' proof that the word was counted)
+  if (mine.every((e) => e.status === 'basic' && untouched(e)) && (mine[0].day || !quota.info().counted || quota.isGuest())) {
     const saved = await saveDrafts(r.groups);
+    await store.remove('entries', mine.map((e) => e.id).filter((id) => !saved.some((s) => s.id === id)));
     return { updated: saved.length, extra: r.more, entry: saved[0] };
   }
   // Otherwise hand every new sense to the saved meaning it resembles most, so your splits survive
@@ -260,6 +302,7 @@ export async function split(entry, picks, label) {
   let id = `${wordSlug(entry.key)}_${slug(label)}`;
   if (get(id)) id += '-' + uid().slice(0, 4);
   const summary = { ...entry, id, label, labelEdited: true, order: siblings(entry).length, def, pos: uniq(take.map((p) => p.pos)), added: Date.now() };
+  await admit([{ id, data: summary }]); // another meaning of a saved word, so it is free
   await store.putMany([
     { col: 'entries', id, dict: { ...dict, parts: take }, data: summary },
     { col: 'entries', id: entry.id, dict: { ...dict, parts: keep }, data: { ...entry, pos: uniq(keep.map((p) => p.pos)), def: keep[0].senses[0].def || entry.def } },

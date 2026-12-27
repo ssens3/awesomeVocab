@@ -3,7 +3,7 @@
 //   rest    your app files: network first, so an update on GitHub shows up at the next visit
 // Requests to other sites (Wiktionary, Firebase) are left alone.
 
-const APP = 'av-app-2'; // raised with each release, so files of the old one are cleared away
+const APP = 'av-app-3'; // raised with each release, so files of the old one are cleared away
 const DATA = 'av-data-1'; // raise this number if you ever replace the files in data/
 
 self.addEventListener('install', () => self.skipWaiting());

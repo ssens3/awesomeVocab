@@ -1,10 +1,12 @@
 # Setting up awesomeVocab
 
-Time needed: about 30 minutes. Cost: nothing. You need a Google account and a GitHub account.
+Time needed: about 35 minutes. Cost: nothing. You need a Google account and a GitHub account.
+
+The result is a public website. Anyone can visit it and sign in with Google, everyone has a private dictionary of their own, and everyone except you can add 50 new words a day.
 
 You can try the app before any of this (see "Try it on your computer" at the end). Without Firebase it saves words on that one device. The steps below add sign-in and sync.
 
-**The order matters:** Firebase first (steps 1 to 6), then GitHub (steps 7 to 9), then testing (step 10).
+**The order matters:** Firebase first (steps 1 to 6), then GitHub (steps 7 to 9), then making yourself the owner (step 10), then testing (step 11).
 
 Replace these two names wherever they appear:
 
@@ -78,6 +80,11 @@ Firebase only accepts sign-ins from addresses on a list. Without this step you g
    Type only that: no `https://`, no `/awesomeVocab`.
 3. Leave the two addresses that are already there.
 
+### Check that everyone may sign in
+
+1. In **Authentication**, **Settings**, **User actions**: **Enable create (sign-up)** must be on. It is by default.
+2. Open <https://console.cloud.google.com/auth/audience> and choose your project at the top. **User type** should be **External**, and **Publishing status** should be **In production**. If it says **Testing**, click **Publish app**. The app only asks for name, email and picture, so Google does not need to review it.
+
 ## Step 5. Create the database
 
 Firestore stores your words so every device can reach them.
@@ -91,19 +98,12 @@ Firestore stores your words so every device can reach them.
 
 ## Step 6. Publish the security rules
 
-This is the step that makes your words private. The rules run on Google's servers for every request, so nobody can get around them by changing the web page.
+This is the step that keeps everyone's words private and enforces the daily limit. The rules run on Google's servers for every request, so nobody can get around them by changing the web page.
 
 1. In Firestore, open the **Rules** tab.
 2. Delete everything in the editor.
 3. Open `firestore.rules` from the project, copy all of it, and paste it in.
-4. **Recommended:** let only yourself in. Find `return true;` and replace it with the line below, using your own address:
-
-   ```
-   return request.auth.token.email in ['you@gmail.com'];
-   ```
-
-   Your site's address is public. Without this line, strangers could sign in and use up your free quota. They could never see your words either way.
-5. Click **Publish**. If there is a typing mistake, the editor marks the line and refuses to publish.
+4. Click **Publish**. If there is a typing mistake, the editor marks the line and refuses to publish.
 
 ### Check the rules
 
@@ -112,8 +112,12 @@ In the **Rules** tab, open the **Rules Playground**:
 | Simulation type | Location | Authenticated | Expected |
 |---|---|---|---|
 | get | `/users/abc/entries/test` | Off | **Denied** |
-| get | `/users/abc/entries/test` | On, provider Google, UID `abc`, your email | **Allowed** |
+| get | `/users/abc/entries/test` | On, provider Google, UID `abc` | **Allowed** |
 | get | `/users/someone-else/entries/test` | On, UID `abc` | **Denied** |
+| create | `/owners/abc` | On, UID `abc` | **Denied** |
+| create | `/users/abc/entries/test` | On, UID `abc` | **Denied**: the word was not counted |
+
+For a thorough check, `tools/check-rules.mjs` tries more than 80 requests, honest and dishonest, on Google's own Firestore emulator on your computer. It never touches your project. It needs Node.js and Java; the command is at the top of the file.
 
 No other API needs setting up. Wiktionary needs no key, and the rest of the dictionary data is inside the project.
 
@@ -157,7 +161,23 @@ Check: the repository's front page shows `index.html`, `scripts`, `styles`, `ven
 
 ---
 
-## Step 10. Test everything
+## Step 10. Make yourself the owner
+
+The owner has no daily limit. The app recognizes the owner by a record in your database that nobody can create or change through the website. Only someone with access to your Firebase console can.
+
+1. Open your address, click **Sign in** and choose your Google account.
+2. Open **Settings**. Under **Account and sync**, open **Account ID** and click **Copy**. (The same ID is in the Firebase console under **Authentication**, **Users**, in the column **User UID**.)
+3. In the Firebase console, open **Firestore**, **Data**. At the top level, next to `users`, click **Start collection**.
+4. **Collection ID:** `owners`. Click **Next**.
+5. **Document ID:** paste your account ID. Do not use Auto-ID.
+6. Add one field: name `owner`, type **boolean**, value **true**. (Only the document ID counts. The console wants at least one field.) Click **Save**.
+7. Back on your site, click **Sync now** in Settings. It says "This is the owner account", and the counter is gone.
+
+**To change the owner later,** add a document with the new account's ID to `owners` and delete the old one. Nothing needs to be published again. Two documents mean two owners.
+
+---
+
+## Step 11. Test everything
 
 Go through this once after the first deployment.
 
@@ -182,6 +202,11 @@ Go through this once after the first deployment.
 | 17 | Search `flumpish wotsit`, then click **Create custom entry**. | A form. After saving, the entry is marked "custom" and appears in **My words**. |
 | 18 | **IPA**, choose **ʃ**, then **Hear the sound** and the play button beside *ship*. | Two recordings. **British** at the top changes the examples. |
 | 19 | Turn off Wi-Fi and reload. | The app still opens, with your words. |
+| 20 | In a private window, sign in with a second Google account. | An empty dictionary, and **0/50 words used today** on Home. Your words are not there. |
+| 21 | With that account, search `bank`. | **1/50**, although it has several meanings. |
+| 22 | Search `bank` and `Bank` again. | Still 1/50. |
+| 23 | **Import and export**: paste a list of 60 words and click **Check this list**. | A message that 49 fit today and 11 will not be added. After importing (tick **Quick import** to make it fast): 50/50. |
+| 24 | Search a new word. | Its meaning, and a message that it was not added and when you can add more. |
 
 ---
 
@@ -197,12 +222,16 @@ Go through this once after the first deployment.
 | "Your browser blocked the Google window" | Allow pop-ups for your site, then try again. |
 | "Google's sign-in window could not start" | An ad blocker or privacy extension blocks `apis.google.com`. Allow it for this site. |
 | "The API key ... is wrong" | Copy the four values again (step 3). Look for a missing character or quote. |
-| "Firestore refused access" | The rules are not published, or the email in `isInvited` is not the one you signed in with (step 6). |
+| "The database refused ..." | The current `firestore.rules` is not published (step 6). |
+| The counter appears although you are the owner | The document ID in `owners` must be exactly your account ID, without spaces (step 10). Then click **Sync now**. |
+| "New accounts are switched off" | Step 4, "Check that everyone may sign in". |
+| "Adding new words needs a connection" | New words are counted on Google's servers. Only the owner can add words offline. |
+| "New entries wait for your next daily allowance" | Some words were saved on the device without being counted. They are safe there and upload when there is room. |
 | "The Firestore database does not exist yet" | Step 5. The database ID must be `(default)`. |
 | "This device only", no sign-in button | `config.js` still has empty values, or an old copy is cached. Reload twice. |
 | Your change does not show up | GitHub Pages lets browsers keep files for 10 minutes. Wait, then reload. |
 | "Wiktionary could not be reached" | It is down or limiting requests. The word is saved from the bundled dictionary. Open it later and the details are filled in. |
-| "The free daily quota is used up" | Unlikely with one person. Your words are safe on the device and upload after the daily reset. |
+| "This website's free database allowance for today is used up" | See "Staying free". Everyone's words are safe on their devices and upload after the reset. |
 | A meaning is split or grouped badly | Use **Split into two meanings** or **Merge with another meaning** in the word's **...** menu. |
 | No sound for British or American | There is no recording, and your device has no voice for that accent. Voices can be added in the device's speech settings. |
 
@@ -210,16 +239,26 @@ For anything else, press F12 in the browser, open **Console**, and read the red 
 
 ## Staying free
 
-| Firestore, free every day | How the app uses it |
+All visitors share your project's free allowance.
+
+| Firestore, free | How the app uses it |
 |---|---|
 | 1 GB stored | One entry takes roughly 5 to 10 KB, and a cover image under 150 KB. |
-| 50,000 reads | A sync costs about 8 reads plus whatever changed. |
-| 20,000 writes | Adding a word costs about 1 per meaning. An answered flashcard costs 1 or 2. |
+| 50,000 reads a day | Opening the site costs about 11, and adding a word about 5. |
+| 20,000 writes a day | Adding a word costs about 3 or 4. An answered flashcard costs 1 or 2. |
 
-These are the limits published in December 2026: <https://firebase.google.com/pricing>. On the Spark plan, reaching one means waiting for the reset, not paying.
+Someone who adds all 50 words and answers 50 flashcards uses about 225 writes, so roughly 80 people can do that on the same day. Most visitors use far less. You can watch the numbers in the Firebase console under **Firestore**, **Usage**.
+
+These are the limits published in December 2026: <https://firebase.google.com/pricing>. On the Spark plan, reaching one means that saving to accounts pauses until the reset. Nothing is charged, and nobody loses words.
+
+The daily limit of 50 does not need Cloud Functions, which would require the paid Blaze plan. It is part of `firestore.rules`.
 
 ## Changing things later
 
+- **Change the owner:** step 10.
+- **Change the daily limit:** change the number in `dailyLimit()` in `firestore.rules` and publish the rules again. Then change `DAILY_LIMIT` in `scripts/quota/quota.js` to the same number. The first one decides, the second one is what people see.
+- **Close the site to new people:** switch off **Enable create (sign-up)** (step 4). Existing accounts keep working.
+- **Remove a person:** delete them under **Authentication**, **Users**, and delete their document in Firestore under `users`.
 - **Update the app:** follow [UPDATE.md](UPDATE.md). Your words are in Firestore, so they are not affected.
 - **Edit one file quickly:** open it on GitHub, click the pencil, change it, commit.
 - **Back up:** download the JSON backup now and then. It restores everything, on any copy of the app.

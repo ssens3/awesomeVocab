@@ -11,6 +11,8 @@ import * as C from './categories/categories.js';
 import * as F from './flashcards/scheduler.js';
 import * as auth from './firebase/auth.js';
 import * as sync from './firebase/sync.js';
+import * as quota from './quota/quota.js';
+import { meter } from './quota/meter.js';
 import { isConfigured } from './firebase/config.js';
 import { enter, signInFlow } from './firebase/account.js';
 import { searchBar } from './search/search-bar.js';
@@ -24,6 +26,7 @@ import { statsPage } from './stats/stats-page.js';
 import { ipaPage } from './ipa/ipa-page.js';
 import { backupPage } from './backup/backup-page.js';
 import { settingsPage } from './settings/settings-page.js';
+import { privacyPage } from './settings/privacy-page.js';
 import { render } from './core/router.js';
 
 route('/', homePage);
@@ -38,6 +41,7 @@ route('/ipa', ipaPage);
 route('/progress', statsPage);
 route('/backup', backupPage);
 route('/settings', settingsPage);
+route('/privacy', privacyPage);
 
 const NAV = [
   ['/', 'Home', 'home'], ['/words', 'My words', 'book'], ['/study', 'Study', 'cards', 'flashcards'], ['/categories', 'Categories', 'tags', 'categories'],
@@ -81,7 +85,7 @@ function frame() {
   auth.onUser(drawAccount);
   sync.onStatus(drawAccount);
   clear(document.getElementById('app'),
-    h('aside.side', h('a.brand', { href: '#/' }, h('img', { src: 'assets/icon.svg', alt: '', width: 30, height: 30 }), h('span', 'awesomeVocab')), nav, foot),
+    h('aside.side', h('a.brand', { href: '#/' }, h('img', { src: 'assets/icon.svg', alt: '', width: 30, height: 30 }), h('span', 'awesomeVocab')), nav, h('div.side-end', meter({ small: true }), foot)),
     h('div.column', h('header.top', h('a.brand', { href: '#/' }, h('img', { src: 'assets/icon.svg', alt: '', width: 28, height: 28 }), h('span', 'awesomeVocab')), topSearch, topAccount), main), tabs);
   return main;
 }
@@ -92,6 +96,7 @@ const remembered = () => { try { return localStorage.getItem('av-uid'); } catch 
 async function boot() {
   // Show the last account's local copy straight away; Firebase confirms the sign-in afterward.
   const last = isConfigured() && remembered();
+  if (isConfigured()) quota.wait(); // until it is known who is signed in
   await store.open(last || 'guest');
   if (!last) await C.seed();
   applyTheme();
@@ -109,7 +114,7 @@ async function boot() {
       if (!same || !first) render();
       first = false;
     });
-    auth.init().catch((e) => { console.error(e); toast(navigator.onLine ? `Sign-in could not start: ${e.message}` : 'You are offline. Your saved words are still here.', 'warn', { ms: 9000 }); });
+    auth.init().catch((e) => { console.error(e); quota.assume(store.currentNamespace()); toast(navigator.onLine ? `Sign-in could not start: ${e.message}` : 'You are offline. Your saved words are still here.', 'warn', { ms: 9000 }); });
   }
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
     navigator.serviceWorker.register('sw.js').then(async () => {

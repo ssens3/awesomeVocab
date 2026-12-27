@@ -177,3 +177,18 @@ tbody th { font-weight: 600; }
 .under-search { margin-top: 10px !important; }
 .own-actions { margin-top: 14px; }
 @media (max-width: 560px) { .form-pair { grid-template-columns: minmax(0, 1fr); } }
+
+/* ---- daily allowance ---- */
+.allowance { display: grid; gap: 7px; max-width: 460px; }
+.allowance-line { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 14px; }
+.allowance-line span { color: var(--ink-2); }
+.allowance > p + .progress, .allowance > .progress + p { margin-top: 0; }
+.allowance .progress { background: color-mix(in srgb, var(--accent-soft) 70%, var(--line)); }
+.allowance.small { padding: 0 10px; gap: 6px; font-size: .88rem; }
+.allowance.small .progress { height: 6px; }
+.panel .allowance { margin-block: 14px; }
+.notice.limit { flex-wrap: nowrap; align-items: flex-start; gap: 12px; padding: 14px 16px; }
+.notice.limit .icon { margin-top: 3px; }
+.notice.limit p + p { margin-top: 4px; color: var(--ink); }
+.account-about { margin-top: 16px; }
+.account-id { overflow-wrap: anywhere; }

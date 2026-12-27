@@ -2,6 +2,7 @@
 
 import * as store from '../core/store.js';
 import * as E from '../entries/entries.js';
+import * as quota from '../quota/quota.js';
 import * as lexicon from '../dictionary/lexicon.js';
 import { lookup, dictText, sameness } from '../dictionary/lookup.js';
 import { FORMAT } from './export.js';
@@ -72,16 +73,26 @@ const twinOf = (e) => E.get(e.id) || E.all().find((x) => x.key === e.key && x.la
 
 export function compareBackup(b) {
   const dup = b.entries.filter(twinOf);
-  return { fresh: b.entries.length - dup.length, dup: dup.length, categories: b.categories.filter((c) => !store.get('categories', c.id)).length, total: b.entries.length };
+  const keys = new Set(E.all().map((e) => e.key));
+  return { fresh: b.entries.length - dup.length, dup: dup.length, newWords: uniq(b.entries.map((e) => e.key)).filter((k) => !keys.has(k)).length, categories: b.categories.filter((c) => !store.get('categories', c.id)).length, total: b.entries.length };
 }
 
 /**
  * policy  'keep'     entries you already have stay exactly as they are (default)
  *         'fill'     also add notes, favorites and progress where yours are empty
  *         'replace'  the backup wins (only after the person has confirmed)
+ * New words in it count toward the daily limit. Entries there is no room for come back in `over`.
  */
 export async function restore(b, { policy = 'keep', settings = false } = {}, onprogress = () => {}) {
-  const res = { added: 0, kept: 0, replaced: 0, filled: 0, failed: [] };
+  const res = { added: 0, kept: 0, replaced: 0, filled: 0, failed: [], over: [] };
+  const news = b.entries.filter((e) => policy === 'replace' || !twinOf(e)).map((e) => ({ e, id: twinOf(e)?.id || e.id, data: { word: e.word, key: e.key } }));
+  if (news.length && await quota.counts()) {
+    // a word this account counted before, then deleted, comes back without counting twice
+    const before = await quota.countedOn(news.map((n) => n.e.day));
+    for (const n of news) if (before.get(n.e.day)?.has(quota.nameOf(n.data))) n.data.day = n.e.day;
+  }
+  const over = new Set([...await E.admit(news, { partial: true })].map((n) => n.e));
+  const proof = new Map(news.map((n) => [n.e, n.data]));
   const idMap = new Map();
   const personal = new Map(b.personal.map((p) => [p.id, p]));
   const cards = new Map(b.cards.map((c) => [c.id, c]));
@@ -101,8 +112,10 @@ export async function restore(b, { policy = 'keep', settings = false } = {}, onp
 
   let n = 0;
   for (const x of b.entries) {
+    if (over.has(x)) { res.over.push(x.word); n++; continue; }
     try {
-      const { dict, ...e } = x;
+      const { dict, day, from, ...own } = x;
+      const e = { ...own, ...proof.get(x) };
       const twin = twinOf(e);
       const id = twin?.id || e.id;
       idMap.set(e.id, id);

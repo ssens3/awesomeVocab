@@ -76,6 +76,15 @@ export async function readAll(ns) {
   return rows.filter((r) => !r.deleted).map((r) => ({ col: r.col, id: r.id, data: r.data, dict: dicts.get(r.id), mtime: r.mtime }));
 }
 
+/** Take documents out of another namespace, without a trace (they have moved into an account). */
+export async function prune(ns, rows) {
+  const d = await openNs(ns);
+  const tx = d.transaction(['docs', 'dicts'], 'readwrite');
+  for (const r of rows) { tx.objectStore('docs').delete(`${r.col}/${r.id}`); if (r.col === 'entries') tx.objectStore('dicts').delete(r.id); }
+  await done(tx);
+  d.close();
+}
+
 // ---- reading ------------------------------------------------------------
 export const all = (col) => [...mem[col].values()];
 export const map = (col) => mem[col];
@@ -133,7 +142,24 @@ export async function dirtyDocs(limit = 400) {
   for (const r of rows) if (r.col === 'entries' && !r.deleted) r.dict = await getDict(r.id);
   return rows;
 }
-export const dirtyCount = () => (idb ? req(idb.transaction('docs').objectStore('docs').index('dirty').count(1)) : Promise.resolve(0));
+const count = (range) => (idb ? req(idb.transaction('docs').objectStore('docs').index('dirty').count(range)) : Promise.resolve(0));
+export const dirtyCount = () => count(IDBKeyRange.lowerBound(1));
+
+// Words the daily limit has no room for yet are flagged 2: safe here, left out of uploads for now.
+export const waitingCount = () => count(2);
+export async function hold(row) {
+  const tx = idb.transaction('docs', 'readwrite');
+  const cur = await req(tx.objectStore('docs').get(row.k));
+  if (cur && cur.rev === row.rev) { cur.dirty = 2; tx.objectStore('docs').put(cur); }
+  await done(tx);
+}
+export async function release() {
+  if (!await waitingCount()) return;
+  const tx = idb.transaction('docs', 'readwrite');
+  const s = tx.objectStore('docs');
+  for (const r of await req(s.index('dirty').getAll(2))) { r.dirty = 1; s.put(r); }
+  await done(tx);
+}
 
 /** After a successful upload: clear the flag, unless the document changed again meanwhile. */
 export async function markClean(rows) {

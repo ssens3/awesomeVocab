@@ -3,37 +3,149 @@ rules_version = '2';
 // Security rules for awesomeVocab. Paste all of this into the Firebase console:
 //   Databases & Storage > Firestore > Rules tab > replace everything > Publish
 //
-// Google's servers enforce these rules on every request, whatever the app or a stranger's
-// script asks for. Without them your data would not be private.
+// Google's servers check these rules on every request, whatever the app, a changed copy of the app
+// or a stranger's script asks for. They do three things:
+//
+//   privacy  everyone reads and writes only their own folder, users/{their id}/
+//   limit    a new word is accepted only if it was counted first, at most 50 a day
+//   owner    accounts listed in the collection "owners" have no limit. Nobody can write to that
+//            collection through the website; you edit it in the Firebase console.
 
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Signed in, and asking for their own folder.
-    function isOwner(uid) {
+    // New words a day for everyone except the owner. The app shows the same number to people:
+    // if you change it here, change DAILY_LIMIT in scripts/quota/quota.js too.
+    function dailyLimit() {
+      return 50;
+    }
+
+    function isMe(uid) {
       return request.auth != null && request.auth.uid == uid;
     }
-
-    // Your site has a public address, so by default anybody with a Google account could open it and
-    // keep words of their own in your project (never see yours). To let only yourself in, replace
-    //   return true;
-    // with your own address in the line below, then publish again:
-    //   return request.auth.token.email in ['you@gmail.com'];
-    function isInvited() {
-      return true;
+    function isOwner() {
+      return exists(/databases/$(database)/documents/owners/$(request.auth.uid));
+    }
+    // Every saved document carries the server's own time stamp. Sync depends on it.
+    function isStamped() {
+      return request.resource.data.updatedAt == request.time;
     }
 
-    // Only the collections the app uses.
-    function isKnown(col) {
-      return col in ['settings', 'categories', 'entries', 'personal', 'cards',
-                     'categoryImages', 'studyHistory', 'searchHistory'];
+    // ---- who the owner is ------------------------------------------------------------------------
+    // You may ask whether you are an owner. Nobody may write here, so nobody can become one.
+    match /owners/{uid} {
+      allow get: if isMe(uid);
     }
 
-    match /users/{uid}/{col}/{docId} {
-      allow read, delete: if isOwner(uid) && isInvited() && isKnown(col);
-      // Every saved document must carry the server's own time stamp. Sync depends on it.
-      allow create, update: if isOwner(uid) && isInvited() && isKnown(col)
-                            && request.resource.data.updatedAt == request.time;
+    // ---- personal data ---------------------------------------------------------------------------
+    match /users/{uid}/{col}/{id} {
+      allow read, delete: if isMe(uid)
+        && col in ['entries', 'settings', 'categories', 'personal', 'cards',
+                   'categoryImages', 'studyHistory', 'searchHistory'];
+      allow create, update: if isMe(uid) && isStamped()
+        && col in ['settings', 'categories', 'personal', 'cards',
+                   'categoryImages', 'studyHistory', 'searchHistory'];
+    }
+
+    // ---- words -----------------------------------------------------------------------------------
+    // An entry is one meaning of one word. Any one of these is enough to save it:
+    match /users/{uid}/entries/{id} {
+
+      // 1. it only marks the entry as deleted
+      allow create, update: if isMe(uid) && isStamped()
+        && request.resource.data.keys().hasOnly(['deleted', 'mtime', 'rev', 'updatedAt'])
+        && request.resource.data.deleted == true;
+
+      // 2. the entry is there already and stays the same word (new category, new label ...)
+      allow update: if isMe(uid) && isStamped()
+        && isSameWord(request.resource.data, resource.data);
+
+      // 3. the word was counted on the day the entry names
+      allow create, update: if isMe(uid) && isStamped()
+        && isPlain(request.resource.data)
+        && counted(uid, request.resource.data.day).hasAny([nameOf(request.resource.data), lowNameOf(request.resource.data)]);
+
+      // 4. it is another meaning of a word that is in the dictionary already
+      allow create, update: if isMe(uid) && isStamped()
+        && request.resource.data.from != id
+        && isSameWord(request.resource.data, entry(uid, request.resource.data.from));
+
+      // 5. it belongs to the owner
+      allow create, update: if isMe(uid) && isStamped() && isOwner();
+    }
+    // How a word is written in the day's list. Capital letters make no difference: Polish, polish.
+    function nameOf(data) {
+      return data.key + '|' + data.word;
+    }
+    function lowNameOf(data) {
+      return data.key + '|' + data.word.lower();
+    }
+    // One name is one word or phrase, not a hidden list.
+    function isPlain(data) {
+      return data.key.replace('[|]', '') == data.key
+        && data.key.size() <= 300 && data.word.size() <= 300;
+    }
+    function counted(uid, day) {
+      return get(/databases/$(database)/documents/users/$(uid)/usage/$(day)).data.words;
+    }
+    function entry(uid, id) {
+      return get(/databases/$(database)/documents/users/$(uid)/entries/$(id)).data;
+    }
+    function isSameWord(a, b) {
+      return a.key == b.key && a.word.lower() == b.word.lower();
+    }
+
+    // ---- the daily count -------------------------------------------------------------------------
+    //   usage/clock      which day it is for this person: { date, start, offset, updatedAt }
+    //   usage/{day}      the words counted that day:      { words, date, updatedAt }
+    //                    {day} is midnight of the date in milliseconds, for example 1798329600000
+    //   usage/ping       lets the app ask for the server's time: { updatedAt }
+    match /users/{uid}/usage/{name} {
+      allow read: if isMe(uid);
+
+      allow create, update: if isMe(uid) && name == 'ping' && isStamped()
+        && request.resource.data.keys().hasOnly(['updatedAt']);
+
+      // The date comes from the server's time and the person's time zone, never from their clock.
+      allow create: if isMe(uid) && name == 'clock' && isStamped()
+        && isToday(request.resource.data) && startsNow(request.resource.data);
+      // A new day begins at least 23 hours after the last one began (days with a change to summer
+      // time have 23). Switching time zones back and forth therefore wins nothing.
+      allow update: if isMe(uid) && name == 'clock' && isStamped()
+        && isToday(request.resource.data) && startsNow(request.resource.data)
+        && request.resource.data.start >= resource.data.start + duration.value(23, 'h');
+      // Within a day only the time zone may change.
+      allow update: if isMe(uid) && name == 'clock' && isStamped()
+        && isToday(request.resource.data)
+        && request.resource.data.date == resource.data.date
+        && request.resource.data.start == resource.data.start;
+
+      // Words may be added to today's list until it is full, and never taken off. If two devices
+      // write at once, the second one lacks the first one's words and is refused.
+      allow create: if isMe(uid) && isStamped() && isTodaysList(uid, name, request.resource.data);
+      allow update: if isMe(uid) && isStamped() && isTodaysList(uid, name, request.resource.data)
+        && request.resource.data.words.hasAll(resource.data.words);
+
+      // Old lists may go, for people who delete their data. Today's list and the clock stay.
+      allow delete: if isMe(uid) && name != 'clock'
+        && resource.data.date < request.time - duration.value(2, 'd');
+    }
+    function isToday(clock) {
+      return clock.keys().hasOnly(['date', 'start', 'offset', 'updatedAt'])
+        && clock.offset is int && clock.offset >= -720 && clock.offset <= 840
+        && (request.time + duration.value(clock.offset, 'm')).date() == clock.date;
+    }
+    function startsNow(clock) {
+      return clock.start == clock.date - duration.value(clock.offset, 'm');
+    }
+    function isTodaysList(uid, name, data) {
+      let clock = getAfter(/databases/$(database)/documents/users/$(uid)/usage/clock).data;
+      return isToday(clock)
+        && name == string(clock.date.toMillis())
+        && data.date == clock.date
+        && data.keys().hasOnly(['words', 'date', 'updatedAt'])
+        && data.words is list
+        && data.words.size() <= dailyLimit();
     }
 
     // Everything else is refused, because no rule allows it.

@@ -11,6 +11,8 @@ import { lookup } from '../dictionary/lookup.js';
 import { existing } from '../dictionary/wiktionary.js';
 import { logSearch } from '../stats/history.js';
 import { wordLink } from './search-bar.js';
+import * as quota from '../quota/quota.js';
+import { limitNotice } from '../quota/meter.js';
 
 const handled = new Set(); // addresses already processed, so Back does not repeat a lookup with a stale message
 
@@ -76,9 +78,9 @@ async function single(ctx, word, cats, commas = false) {
   clear(box, h('h1', `\u201c${word}\u201d`), spinner('Looking it up'));
   E.addWord(word).then((r) => {
     logSearch(word, r.status);
-    if (!ctx.alive()) { if (r.status === 'added') toast(`${r.word} added to your dictionary.`, 'good'); return; }
+    if (!ctx.alive()) { if (r.status === 'added') toast(`${r.word} added to your dictionary.${quota.usedNote()}`, 'good'); return; }
     if (r.status === 'none') return clear(box, notFound(word, r, commas));
-    if (r.status === 'added') toast(r.entries.length === 1 ? `${r.word} added to your dictionary.` : `${r.word} added with ${r.entries.length} meanings.`, 'good');
+    if (r.status === 'added') toast((r.entries.length === 1 ? `${r.word} added to your dictionary.` : `${r.word} added with ${r.entries.length} meanings.`) + quota.usedNote(), 'good');
     if (r.note && r.basic) toast(`${r.note} These details come from the bundled dictionary. Open the word later to fetch the rest.`, 'warn', { ms: 9000 });
     if (r.entries.length === 1) return go(E.href(r.entries[0]).slice(1), { replace: true });
     const also = E.search({ q: word, cats }).filter((e) => !r.entries.some((x) => x.id === e.id)).slice(0, 8);
@@ -90,7 +92,8 @@ async function single(ctx, word, cats, commas = false) {
       also.length ? [h('h2', 'Also in your dictionary'), h('div.rows', also.map((e) => entryRow(e)))] : null);
     return null;
   }).catch((e) => {
-    if (!ctx.alive()) return;
+    if (!ctx.alive()) { if (quota.isLimit(e)) toast(`${word} was not added. ${e.message}`, 'warn', { ms: 9000 }); return; }
+    if (quota.isLimit(e)) { logSearch(word, 'limit'); clear(box, notAdded(word, e)); return; }
     clear(box, h('h1', `\u201c${word}\u201d`), h('p.lead', e.message), h('div.row', button('Try again', () => go('/search' + query({ q: word, cats, t: Date.now().toString(36) }), { replace: true }), { kind: 'primary', ico: 'refresh' })));
   });
   return box;
@@ -104,13 +107,21 @@ export function moreMeanings(drafts, onadded) {
   for (const d of drafts) {
     const row = h('div.offer', h('div', h('b', d.summary.label), h('span.pos', d.summary.pos.join(', ')), h('p', d.summary.def)), button('Add', async (ev) => {
       ev.currentTarget.disabled = true;
-      const [e] = await E.saveDrafts([d]);
+      let e;
+      try { [e] = await E.saveDrafts([d]); } catch (err) { toast(err.message, 'error', { ms: 9000 }); row.lastChild.disabled = false; return; }
       row.lastChild.replaceWith(h('a.btn', { href: E.href(e) }, 'Open'));
       onadded?.(e);
     }));
     box.append(row);
   }
   return box;
+}
+
+/** The day is full: show what the word means, without saving it. */
+function notAdded(word, e) {
+  const r = e.found;
+  return [h('h1', r?.word || word), limitNotice(`${r?.word || word} was not added to your dictionary. ${e.message}`),
+    r ? h('section.more-meanings', h('h2', r.groups.length === 1 ? 'What it means' : 'What it can mean'), r.groups.map((d) => h('div.offer', h('div', h('b', d.summary.label), h('span.pos', d.summary.pos.join(', ')), h('p', d.summary.def))))) : null];
 }
 
 function notFound(word, r, commas) {
@@ -130,12 +141,13 @@ function batch(ctx, words, cats, whole = '') {
   const jobs = words.map((word) => ({ word, state: 'waiting', entries: [], msg: '' }));
   const bar = h('div');
   const head = h('p.lead');
+  const notice = h('div');
   const listEl = h('div.batch');
   let stop = false;
   ctx.leave(() => { /* lookups already queued finish and are saved even if you leave */ });
 
   const drawJob = (j) => {
-    const st = { waiting: ['clock', 'Waiting'], working: ['refresh', 'Looking it up'], added: ['check', j.entries.length > 1 ? `Added ${j.entries.length} meanings` : 'Added'], exists: ['book', 'Already saved'], none: ['x', 'Not found'], error: ['x', 'Failed'], invalid: ['x', 'Not a word'], stopped: ['x', 'Skipped'] }[j.state];
+    const st = { waiting: ['clock', 'Waiting'], working: ['refresh', 'Looking it up'], added: ['check', j.entries.length > 1 ? `Added ${j.entries.length} meanings` : 'Added'], exists: ['book', 'Already saved'], none: ['x', 'Not found'], error: ['x', 'Failed'], invalid: ['x', 'Not a word'], limit: ['clock', 'Over the daily limit'], stopped: ['x', 'Skipped'] }[j.state];
     const el = h('div.job.' + j.state, h('div.job-head', icon(st[0], 18), h('b', j.word), h('span', st[1])),
       j.msg ? h('p.muted', j.msg) : null,
       j.suggestions?.length ? h('p', 'Did you mean ', j.suggestions.slice(0, 3).map((w, i) => [i ? ', ' : '', wordLink(w)]), '?') : null,
@@ -148,20 +160,22 @@ function batch(ctx, words, cats, whole = '') {
   const drawHead = () => {
     const n = (s) => jobs.filter((j) => s.includes(j.state)).length;
     const left = n(['waiting', 'working']);
-    const parts = [n(['added']) && `${n(['added'])} added`, n(['exists']) && `${n(['exists'])} already saved`, n(['none', 'error', 'invalid']) && `${n(['none', 'error', 'invalid'])} not added`, n(['stopped']) && `${n(['stopped'])} skipped`].filter(Boolean).join(', ');
+    const parts = [n(['added']) && `${n(['added'])} added`, n(['exists']) && `${n(['exists'])} already saved`, n(['none', 'error', 'invalid']) && `${n(['none', 'error', 'invalid'])} not added`, n(['limit']) && `${n(['limit'])} over the daily limit`, n(['stopped']) && `${n(['stopped'])} skipped`].filter(Boolean).join(', ');
     clear(bar, left ? [progressBar(jobs.length - left, jobs.length, 'Words looked up'), button('Stop', () => { stop = true; jobs.forEach((j) => { if (j.state === 'waiting') { j.state = 'stopped'; drawJob(j); } }); drawHead(); })] : null);
+    clear(notice, n(['limit']) ? limitNotice() : null);
     head.textContent = left ? `Word ${Math.min(jobs.length - left + 1, jobs.length)} of ${jobs.length}. ${parts}` : `Finished. ${parts}.`;
   };
   async function run(j) {
     const bad = wordProblem(j.word);
     if (bad) { j.state = 'invalid'; j.msg = bad; drawJob(j); drawHead(); return; }
+    if (quota.isFull() && !E.findByWord(j.word).length) { j.state = 'limit'; j.msg = ''; drawJob(j); drawHead(); return; } // no need to look it up
     j.state = 'working'; j.msg = ''; drawJob(j); drawHead();
     try {
       const r = await E.addWord(j.word);
       j.state = r.status; j.entries = r.entries; j.suggestions = r.suggestions; j.offline = r.reached === false;
       j.msg = [viaText({ ...r, word: r.word }), r.note && (r.basic || r.status === 'none') ? r.note + (r.basic ? ' Saved with the bundled details.' : '') : ''].join('');
       if (fresh) logSearch(j.word, r.status === 'exists' ? 'found' : r.status);
-    } catch (e) { j.state = 'error'; j.msg = e.message; }
+    } catch (e) { if (quota.isLimit(e)) { j.state = 'limit'; j.msg = ''; } else { j.state = 'error'; j.msg = e.message; } }
     drawJob(j); drawHead();
   }
   jobs.forEach(drawJob);
@@ -169,7 +183,7 @@ function batch(ctx, words, cats, whole = '') {
   (async () => { for (const j of jobs) if (!stop && j.state === 'waiting') await run(j); })();
   const title = plural(words.length, words.some((w) => w.includes(' ')) ? 'expression' : 'word');
   const all = () => uniq(jobs.flatMap((j) => j.entries), (e) => e.id);
-  return h('div.page.narrow', h('h1', { dataset: { title: title } }, title), head, bar, listEl,
+  return h('div.page.narrow', h('h1', { dataset: { title: title } }, title), head, notice, bar, listEl,
     h('div.row', button('Study these words', () => { const ids = all().map((e) => e.id); if (!ids.length) return toast('Nothing was saved from this list yet.'); sessionStorage.setItem('av-pick', JSON.stringify(ids)); go('/study' + query({ source: 'selected' })); }, { ico: 'cards' })),
     whole ? h('p.muted', 'Did you mean one phrase? ', h('a', { href: '#' + asPhrase(whole) }, `Look up \u201c${whole}\u201d as a whole`), '.') : null,
     cats.length ? h('p.muted', 'The category filter ', filterNote(cats), ' does not limit new words. Each one gets its own categories.') : null);

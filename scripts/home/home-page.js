@@ -14,6 +14,10 @@ import { begin } from '../flashcards/study-page.js';
 import { recommend, exclude } from '../flashcards/recommend.js';
 import { byDay, streaks, latest, events } from '../stats/history.js';
 import { settings, update, feature, DASHBOARD } from '../settings/settings.js';
+import { meter } from '../quota/meter.js';
+import * as auth from '../firebase/auth.js';
+import { isConfigured } from '../firebase/config.js';
+import { signInFlow } from '../firebase/account.js';
 
 const NEEDS = { review: 'flashcards', due: 'flashcards', studied: 'flashcards', recommended: 'recommendations', categories: 'categories', stats: 'statistics' };
 const panel = (title, link, ...kids) => h('section.dash', h('div.dash-head', h('h2', title), link ? h('a', { href: link[1] }, link[0]) : null), kids);
@@ -70,9 +74,23 @@ export function homePage(ctx) {
   };
   draw();
   ctx.on(['entries', 'personal', 'cards', 'categories', 'categoryImages', 'studyHistory', 'settings'], debounce(() => ctx.alive() && draw(), 80));
-  return h('div.page.home', h('section.hero', h('h1', { dataset: { title: 'Home' } }, 'What word did you meet?'), searchBar(ctx, { big: true }), h('p.muted.under-search', 'Words, phrases and idioms all work. Not in any dictionary? ', h('button.link', { type: 'button', onclick: () => createCustom() }, 'Create custom entry')), categoryFilter(ctx)),
+  return h('div.page.home', h('section.hero', h('h1', { dataset: { title: 'Home' } }, 'What word did you meet?'), searchBar(ctx, { big: true }), h('p.muted.under-search', 'Words, phrases and idioms all work. Not in any dictionary? ', h('button.link', { type: 'button', onclick: () => createCustom() }, 'Create custom entry')), categoryFilter(ctx), meter()),
+    signInCard(ctx),
     E.all().length ? null : h('p.welcome', 'Every word you look up is saved with its meanings, and turns into a flashcard. Separate several words with commas.'),
     box, h('div.row.center', button('Arrange this page', arrange, { kind: 'quiet', ico: 'panel' })));
+}
+
+/** For visitors: what an account is good for. Gone once signed in. */
+function signInCard(ctx) {
+  const box = h('div');
+  const draw = () => {
+    box.hidden = !isConfigured() || !auth.known || !!auth.user;
+    if (box.hidden) clear(box);
+    else clear(box, h('section.review-card.sign-in-card', h('div', h('h2', 'Keep a dictionary of your own'), h('p', 'Sign in with Google to save your words in your own private account and find them on every device. It is free. ', h('a', { href: '#/privacy' }, 'What is stored'))), button('Sign in with Google', signInFlow, { kind: 'primary', ico: 'person' })));
+  };
+  draw();
+  ctx.leave(auth.onUser(draw));
+  return box;
 }
 
 export function arrange() {

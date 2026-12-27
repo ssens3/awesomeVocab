@@ -1,7 +1,7 @@
 {
   "name": "awesomeVocab",
   "short_name": "awesomeVocab",
-  "description": "A personal dictionary that grows with every word you look up.",
+  "description": "Look up English words and phrases, keep them in your own dictionary, and remember them with flashcards.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
