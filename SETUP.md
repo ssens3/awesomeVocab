@@ -195,20 +195,22 @@ Go through this once after the first deployment.
 | 10 | Write a note on the phone, wait for "Synced", then switch back to the tab on your computer. | The note arrives within moments. |
 | 11 | **Categories**, pick one, **Edit**: upload an image and choose a color. | A preview first. After saving, the same color on its tags, filters and cards. |
 | 12 | Sign out, then sign in again. | Image and color are still there. |
-| 13 | **Study**, **Start review**. Answer three cards with different grades. | A different next interval on every button. **Progress** shows three answers. |
-| 14 | **Import and export**: **Download text file**, then **Download backup**. | A sorted list, and a `.json` file. |
-| 15 | Import that same `.json` file. | "0 new". Nothing is duplicated. |
-| 16 | Search `a blessing in disguise`, then `not my cup of tea`. | One entry each. The page says under which wording dictionaries list it. |
-| 17 | Search `flumpish wotsit`, then click **Create custom entry**. | A form. After saving, the entry is marked "custom" and appears in **My words**. |
-| 18 | **IPA**, choose **ʃ**, then **Hear the sound** and the play button beside *ship*. | Two recordings. **British** at the top changes the examples. |
-| 19 | Open the word `unhappiness` (search it first) and look at **Word formation**. | Four linked parts: un-, hap, -y, -ness. Choosing one opens its page. |
-| 20 | On that page, look under **In your dictionary** and **Sources**. | Your words with that part, and links to where the information comes from. |
-| 21 | Turn off Wi-Fi and reload. | The app still opens, with your words. |
-| 22 | In a private window, sign in with a second Google account. | An empty dictionary, and **0/50 words used today** on Home. Your words are not there. |
-| 23 | With that account, search `bank`. | **1/50**, although it has several meanings. |
-| 24 | Search `bank` and `Bank` again. | Still 1/50. |
-| 25 | **Import and export**: paste a list of 60 words and click **Check this list**. | A message that 49 fit today and 11 will not be added. After importing (tick **Quick import** to make it fast): 50/50. |
-| 26 | Search a new word. | Its meaning, and a message that it was not added and when you can add more. |
+| 13 | **Exercise**, **Start review**. Answer three cards with different grades. | A different next interval on every button. **Progress** shows three answers. |
+| 14 | **Exercise**, **Quiz**, **New quiz**. Choose a category, 5 questions, then **Save and start**. | One question at a time with 1/5 at the top. After the last one: score, time and the words you missed. |
+| 15 | In a question that says **Select all correct answers**, choose only one of them. | "Not correct". The answers you left out are marked. |
+| 16 | **Import and export**: **Download text file**, then **Download backup**. | A sorted list, and a `.json` file. |
+| 17 | Import that same `.json` file. | "0 new". Nothing is duplicated. |
+| 18 | Search `a blessing in disguise`, then `not my cup of tea`. | One entry each. The page says under which wording dictionaries list it. |
+| 19 | Search `flumpish wotsit`, then click **Create custom entry**. | A form. After saving, the entry is marked "custom" and appears in **My words**. |
+| 20 | **IPA**, choose **ʃ**, then **Hear the sound** and the play button beside *ship*. | Two recordings. **British** at the top changes the examples. |
+| 21 | Open the word `unhappiness` (search it first) and look at **Word formation**. | Four linked parts: un-, hap, -y, -ness. Choosing one opens its page. |
+| 22 | On that page, look under **In your dictionary** and **Sources**. | Your words with that part, and links to where the information comes from. |
+| 23 | Turn off Wi-Fi and reload. | The app still opens, with your words. |
+| 24 | In a private window, sign in with a second Google account. | An empty dictionary, and **0/50 words used today** on Home. Your words are not there. |
+| 25 | With that account, search `bank`. | **1/50**, although it has several meanings. |
+| 26 | Search `bank` and `Bank` again. | Still 1/50. |
+| 27 | **Import and export**: paste a list of 60 words and click **Check this list**. | A message that 49 fit today and 11 will not be added. After importing (tick **Quick import** to make it fast): 50/50. |
+| 28 | Search a new word. | Its meaning, and a message that it was not added and when you can add more. |
 
 ---
 
@@ -248,7 +250,7 @@ All visitors share your project's free allowance.
 |---|---|
 | 1 GB stored | One entry takes roughly 5 to 10 KB, and a cover image under 150 KB. |
 | 50,000 reads a day | Opening the site costs about 11, and adding a word about 5. |
-| 20,000 writes a day | Adding a word costs about 3 or 4. An answered flashcard costs 1 or 2. |
+| 20,000 writes a day | Adding a word costs about 3 or 4. An answered flashcard costs 1 or 2, a whole quiz about 2. |
 
 Someone who adds all 50 words and answers 50 flashcards uses about 225 writes, so roughly 80 people can do that on the same day. Most visitors use far less. You can watch the numbers in the Firebase console under **Firestore**, **Usage**.
 

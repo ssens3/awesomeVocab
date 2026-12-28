@@ -8,7 +8,7 @@ import { fsrs, createEmptyCard, Rating, State } from '../../vendor/ts-fsrs.js';
 import * as store from '../core/store.js';
 import { settings } from '../settings/settings.js';
 import { fmtSpan, fmtDate, plural, DAY } from '../core/util.js';
-import { logReview, newToday, unlogReview } from '../stats/history.js';
+import { logReview, logAll, newToday, unlogReview } from '../stats/history.js';
 
 export const RATINGS = [[Rating.Again, 'Again', 'I forgot it'], [Rating.Hard, 'Hard', 'Right, with effort'], [Rating.Good, 'Good', 'Right'], [Rating.Easy, 'Easy', 'Instantly']];
 
@@ -52,6 +52,21 @@ export async function practice(entry, ok) {
   const t = Date.now();
   await logReview({ t, id: entry.id, w: entry.word, m: 'practice', ok });
   return () => unlogReview(t);
+}
+
+/** One matching card holds several words: each gets its own grade or practice mark. list: [{ entry, ok, rating }] */
+export async function answerAll(list, srs) {
+  const undo = [], log = [];
+  const t0 = Date.now();
+  for (const [i, { entry, ok, rating }] of list.entries()) {
+    const t = t0 + i; // every answer in the history has its own time
+    if (!srs) { log.push({ t, id: entry.id, w: entry.word, m: 'practice', ok }); continue; }
+    const g = await grade(entry.id, rating ?? (ok ? Rating.Good : Rating.Again));
+    undo.unshift(g.undo);
+    log.push({ t, id: entry.id, w: entry.word, m: 'srs', r: rating ?? (ok ? Rating.Good : Rating.Again), ok: g.ok, ...(g.isNew ? { n: 1 } : {}) });
+  }
+  await logAll(log);
+  return async () => { for (const u of undo) await u(); await unlogReview(log.map((x) => x.t)); };
 }
 
 export function stateName(c) { return c ? ({ [State.New]: 'New', [State.Learning]: 'Learning', [State.Review]: 'Review', [State.Relearning]: 'Relearning' })[c.state] : 'New'; }

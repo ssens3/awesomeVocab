@@ -6,12 +6,14 @@
 //
 // Collections (same names as in Firestore under users/{uid}/):
 //   entries         one meaning of one word: summary fields + `dict` (the dictionary data)
-//   personal        your notes for an entry. Kept apart so refreshing `entries` cannot touch it
+//   personal        your notes for an entry. Kept apart so refreshing `entries` cannot touch it.
+//                   Also set.<id>, one exercise set each (exercise/sets.js)
 //   cards           spaced-repetition state for an entry
 //   categories      name, color, description ...
 //   categoryImages  compressed cover image for a category
 //   settings        one document, "app"
-//   studyHistory    one document per day and device with that day's reviews
+//   studyHistory    one document per day and device with that day's reviews.
+//                   Also quiz.<id>, one finished quiz each
 //   searchHistory   one document per month and device with recent searches
 
 import { uid } from './util.js';

@@ -1,7 +1,7 @@
 {
   "name": "awesomeVocab",
   "short_name": "awesomeVocab",
-  "description": "Look up English words and phrases, keep them in your own dictionary, and remember them with flashcards.",
+  "description": "Look up English words and phrases, keep them in your own dictionary, and remember them with flashcards and quizzes.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

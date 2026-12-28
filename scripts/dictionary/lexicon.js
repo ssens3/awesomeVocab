@@ -50,6 +50,15 @@ function loadShard(i) {
   return shards.get(i);
 }
 
+/** The records in a few of the files, those already loaded first. Gives a supply of ordinary words without reading all 64. */
+export async function some(n = 3) {
+  await init();
+  const pick = [...shards.keys()].slice(0, n);
+  while (pick.length < Math.min(n, lex.shards)) { const i = Math.floor(Math.random() * lex.shards); if (!pick.includes(i)) pick.push(i); }
+  const data = await Promise.all(pick.map((i) => loadShard(i).catch(() => ({}))));
+  return data.flatMap((d) => Object.keys(d).map((w) => ({ ...expand(w, d[w]), lv: quickLevel(w).level })));
+}
+
 /** Full record for a word, or null. Tries the usual capitalizations. */
 export async function record(word) {
   await init();

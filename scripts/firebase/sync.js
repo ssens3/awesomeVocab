@@ -25,7 +25,7 @@ function set(state, message) { Object.assign(status, { state, message }); if (st
 
 // These fields are stored as JSON text. Firestore cannot hold lists inside lists, and indexing
 // every field of a long dictionary entry would waste the free storage.
-const PACKED = { entries: ['dict'], studyHistory: ['events'], searchHistory: ['items'] };
+const PACKED = { entries: ['dict'], personal: ['ids'], studyHistory: ['events', 'missed'], searchHistory: ['items'] };
 const pack = (col, data, dict) => { const o = { ...data }; if (dict !== undefined) o.dict = dict; for (const k of PACKED[col] || []) if (o[k] !== undefined) o[k] = JSON.stringify(o[k]); return o; };
 function unpack(col, raw) { const o = { ...raw }; for (const k of PACKED[col] || []) if (typeof o[k] === 'string') o[k] = JSON.parse(o[k]); const { dict, updatedAt, mtime, rev, ...data } = o; return { data, dict }; }
 

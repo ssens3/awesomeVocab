@@ -19,7 +19,7 @@ export function partQueue(all) {
 }
 
 export function partReviewPage(ctx) {
-  if (!feature('flashcards')) return emptyState('Flashcards are turned off', 'Turn them on again in Settings. Your progress is still there.', h('a.btn.primary', { href: '#/settings' }, 'Open Settings'));
+  if (!feature('flashcards')) return emptyState('Exercise is turned off', 'Turn it on again in Settings. Your progress is still there.', h('a.btn.primary', { href: '#/settings' }, 'Open Settings'));
   const root = h('div.page.session', spinner('Choosing word parts'));
   let items = [], i = 0, shown = false, busy = false;
   const results = [];

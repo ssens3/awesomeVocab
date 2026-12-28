@@ -180,7 +180,7 @@ export async function entryPage(ctx) {
   function studyBox() {
     const c = cardStatus(id);
     return h('section.panel', h('h2', 'Review'), h('p', c.text), c.detail ? h('p.muted', c.detail) : null,
-      button('Study this word', () => { sessionStorage.setItem('av-pick', JSON.stringify([id])); go('/study' + query({ source: 'selected' })); }, { ico: 'cards' }));
+      button('Study this word', () => { sessionStorage.setItem('av-pick', JSON.stringify([id])); go('/exercise' + query({ source: 'selected' })); }, { ico: 'cards' }));
   }
   function notesBox() {
     const p = E.personal(id);
@@ -198,7 +198,7 @@ export async function entryPage(ctx) {
     const rdt = h('input', { type: 'date', 'aria-label': 'Reminder date', value: rd.date || '', min: dayKey(), onchange: saveRemind });
     return h('section.panel.notes', h('h2', 'My notes', saved),
       area('Notes', 'notes', 'Anything that helps you remember', 4), area('My own definition', 'def', 'In your own words', 2),
-      h('div.field', h('span.label', 'My examples'), exList, h('form.inline', { onsubmit: async (ev) => { ev.preventDefault(); const v = ex.value.trim(); if (!v) return; await save({ examples: uniq([...(E.personal(id).examples || []), v]) }); ex.value = ''; drawEx(); } }, ex, h('button.btn', { type: 'submit' }, 'Add'))),
+      h('div.field', h('span.label', 'My examples'), exList, h('form.inline', { onsubmit: async (ev) => { ev.preventDefault(); const v = ex.value.trim(); if (!v) return; await save({ examples: uniq([...(E.personal(id).examples || []), v]) }); ex.value = ''; drawEx(); } }, ex, h('button.btn', { type: 'submit' }, 'Add')), feature('flashcards') ? h('small.hint', 'Exercise uses your sentences first. A conversation works too: \u201cAnna: \u2026 Ben: \u2026\u201d') : null),
       h('div.field', h('span.label', 'Reminder'), rt, rdt, h('small.hint', 'Shown on Home from that day on.')));
   }
 

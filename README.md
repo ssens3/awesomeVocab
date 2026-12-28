@@ -1,6 +1,6 @@
 # awesomeVocab
 
-A dictionary of your own that grows with every word you look up. Each meaning becomes an entry with its own notes, categories and flashcard. Anyone can sign in with Google and gets a private dictionary; everyone except the site's owner can add 50 new words a day.
+A dictionary of your own that grows with every word you look up. Each meaning becomes an entry with its own notes, categories and flashcard, and you can test yourself with quizzes made from your own words. Anyone can sign in with Google and gets a private dictionary; everyone except the site's owner can add 50 new words a day.
 
 **To set it up, follow [SETUP.md](SETUP.md). To update a copy that already runs, follow [UPDATE.md](UPDATE.md).** Sources and licenses are in [LICENSES.md](LICENSES.md).
 
@@ -38,6 +38,8 @@ If the same document was changed on two devices, the most recent edit wins. Entr
 | `categoryImages/{id}` | Cover image, 640 x 360, under about 150 KB |
 | `settings/app` | All preferences |
 | `studyHistory/{day_device}` | That day's answers |
+| `personal/set.{id}` | An exercise set: name, mode, words, number of questions, types, distribution |
+| `studyHistory/quiz.{id}` | One finished quiz: score, time, and the questions that were missed |
 | `searchHistory/{month_device}` | Recent searches, used for recommendations |
 | `usage/clock` | Which day it is for this person: date, when it began, time zone |
 | `usage/{day}` | The new words counted that day, at most 50. The name is the date in milliseconds |
@@ -46,7 +48,7 @@ Outside `users`, there is one more collection: `owners/{uid}`, made by hand in t
 
 `personal` is separate from `entries` so that updating the dictionary data can never touch your notes. `dict` is JSON text because Firestore indexes every separate field, which would waste the free storage.
 
-Some fields of an entry are optional, and older entries simply lack them: `custom: true` marks an entry you wrote yourself, `also` lists other wordings that led to a phrase ("a blessing in disguise" for *blessing in disguise*), and `day` or `from` is the proof that the word was counted. In `personal` and `cards`, IDs that begin with `part_` belong to word parts, not to words.
+Some fields of an entry are optional, and older entries simply lack them: `custom: true` marks an entry you wrote yourself, `also` lists other wordings that led to a phrase ("a blessing in disguise" for *blessing in disguise*), and `day` or `from` is the proof that the word was counted. In `personal` and `cards`, IDs that begin with `part_` belong to word parts, not to words. Sets and quiz results have a dot in their ID, which an entry never has. They live in existing collections, so the rules did not have to change.
 
 ### The daily limit
 
@@ -73,8 +75,9 @@ Signed-out visitors have the same limit, counted in their browser. Someone could
 | `scripts/ipa/` | The IPA page. `sounds.js` describes the sounds and reads transcriptions, `words.js` holds the example words |
 | `scripts/morphology/` | The Morphology page and the "Word formation" section. `etymology.js` reads what an etymology says, `analyze.js` matches it to the table of parts, `reference.js` loads that table, `collection.js` works out your collection, `review.js` is the review of parts |
 | `scripts/categories/` | Suggestions, pages, images. `color.js` is the only place a category color becomes CSS |
-| `scripts/flashcards/` | FSRS scheduling, study sessions, recommendations |
-| `scripts/stats/` | Study history and the progress page |
+| `scripts/exercise/` | Sets, question types and quizzes. `material.js` reads what a word offers, `questions.js` makes the questions, `plan.js` distributes the types, `build.js` puts a session together, `grading.js` decides what is right, `question-view.js` draws a question for both modes |
+| `scripts/flashcards/` | FSRS scheduling, flashcard sessions, recommendations |
+| `scripts/stats/` | Study history, charts and the progress page |
 | `scripts/home/`, `settings/`, `backup/` | Dashboard, settings and themes, import and export |
 | `scripts/firebase/` | `config.js` (yours to fill in), sign-in, sync |
 | `scripts/quota/` | `quota.js` counts new words and works out the day, `meter.js` draws the counter and the messages |
@@ -96,6 +99,26 @@ No free source draws these lines perfectly. When you disagree, use **Split into 
 Dictionaries file "a blessing in disguise" under *blessing in disguise* and "not my cup of tea" under *someone's cup of tea*. The app asks Wiktionary about the likely titles in one request, then uses its search for titles that differ only in commas, apostrophes or capitals. Saved phrases are compared the same way before anything is added.
 
 Commas are ambiguous: *easy come, easy go* is one proverb, *spill the beans, bite the bullet* are two idioms. Text with commas counts as one phrase if Wiktionary has it as one, otherwise as a list. "Double quotes" always keep it together.
+
+## How exercise questions are made
+
+Nothing is written by an AI service and nothing is guessed. A question uses only what is saved with your words: meanings, synonyms, opposites and example sentences.
+
+| Type | Made from |
+|---|---|
+| Word to meaning, meaning to word, matching | A saved meaning. Mostly the main one, sometimes another. If a definition contains the word itself, the word is hidden. |
+| Blank in a sentence | Your own examples first, then the dictionary's. The word is found in any of its forms. Without an example, a sentence such as *The word for "..." is "___"* is built from the meaning, and the page says so. |
+| Blank in a conversation | A conversation you wrote (*Anna: ... Ben: ...*) or one from the dictionary. Otherwise a short frame around a real example sentence and the saved meaning. |
+| Word in context | The meaning as a situation, with a setting only if the dictionary labels the meaning (formal, law, medicine ...). |
+| Several correct answers | Two or more clearly different meanings, or two or more synonyms listed for the same meaning. A word without them never gets this type. |
+
+**Wrong answers** come from your other words with the same part of speech, a related subject and a similar level. If you have too few, ordinary words from the bundled dictionary fill the gap. A candidate is refused when it is a synonym, shares a synonym, belongs to the same word family, is a more general or more specific word, or when its meaning resembles any known meaning of the word asked about.
+
+**Distribution.** *Percentages* are turned into whole numbers that add up exactly. *Equal* gives every type the same number and draws lots for the remainder. *Random* picks by chance, makes types that came up often less likely, and never allows three in a row. Types that few words can serve are filled first. If one runs dry, the others take its places. If even that is not enough, the quiz is shorter and says why.
+
+**Several correct answers** count only when every right choice and no wrong one is selected.
+
+A quiz never changes the review schedule. Its answers count in the statistics.
 
 ## How word parts are found
 

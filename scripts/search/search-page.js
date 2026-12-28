@@ -188,7 +188,7 @@ function batch(ctx, words, cats, whole = '') {
   const title = plural(words.length, words.some((w) => w.includes(' ')) ? 'expression' : 'word');
   const all = () => uniq(jobs.flatMap((j) => j.entries), (e) => e.id);
   return h('div.page.narrow', h('h1', { dataset: { title: title } }, title), head, notice, bar, listEl,
-    h('div.row', button('Study these words', () => { const ids = all().map((e) => e.id); if (!ids.length) return toast('Nothing was saved from this list yet.'); sessionStorage.setItem('av-pick', JSON.stringify(ids)); go('/study' + query({ source: 'selected' })); }, { ico: 'cards' })),
+    h('div.row', button('Study these words', () => { const ids = all().map((e) => e.id); if (!ids.length) return toast('Nothing was saved from this list yet.'); sessionStorage.setItem('av-pick', JSON.stringify(ids)); go('/exercise' + query({ source: 'selected' })); }, { ico: 'cards' })),
     whole ? h('p.muted', 'Did you mean one phrase? ', h('a', { href: '#' + asPhrase(whole) }, `Look up \u201c${whole}\u201d as a whole`), '.') : null,
     cats.length ? h('p.muted', 'The category filter ', filterNote(cats), ' does not limit new words. Each one gets its own categories.') : null);
 }

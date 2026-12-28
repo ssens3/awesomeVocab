@@ -16,7 +16,7 @@ export const FEATURES = [
   ['examples', 'Example sentences', ''],
   ['related', 'Related words', ''],
   ['categories', 'Categories', 'Tags, filters and the category pages'],
-  ['flashcards', 'Flashcards', 'The Study page and review reminders'],
+  ['flashcards', 'Exercise', 'Flashcards, quizzes and review reminders'],
   ['recommendations', 'Recommendations', 'Suggested new words'],
   ['statistics', 'Statistics', 'The Progress page. Your history is still recorded'],
 ];

@@ -10,6 +10,7 @@ import { cleanWord, wordProblem, splitWords, uniq, slug, tokens } from '../core/
 import { isSafeDataUrl } from '../categories/image.js';
 import { toHex } from '../categories/color.js';
 import { isPartDoc } from '../morphology/collection.js';
+import { isSetDoc, isResultDoc, relinked } from '../exercise/sets.js';
 
 // ---- reading files ------------------------------------------------------------------------------------
 /** Works out what a file is: { kind: 'backup', data } or { kind: 'words', items } */
@@ -144,9 +145,12 @@ export async function restore(b, { policy = 'keep', settings = false } = {}, onp
   // favorites and review progress of word parts, which belong to no entry
   for (const [col, list] of [['personal', b.personal], ['cards', b.cards]]) for (const x of list) if (isPartDoc(x.id) && (policy === 'replace' || !store.get(col, x.id))) await store.put(col, x.id, x);
 
+  // exercise sets and quiz results. Those already here stay as they are, unless the backup is to win
+  for (const [col, list, mine] of [['personal', b.personal, isSetDoc], ['studyHistory', b.studyHistory, isResultDoc]]) for (const x of list) if (mine(x.id) && (policy === 'replace' || !store.get(col, x.id))) await store.put(col, x.id, relinked(x, idMap, catMap));
+
   // study history: add the answers that are not here yet
-  const seen = new Set(store.all('studyHistory').flatMap((d) => d.events.map((v) => `${v.t}${v.id}`)));
-  for (const d of b.studyHistory) {
+  const seen = new Set(store.all('studyHistory').flatMap((d) => (d.events || []).map((v) => `${v.t}${v.id}`)));
+  for (const d of b.studyHistory.filter((x) => !isResultDoc(x.id))) {
     const events = d.events.map((v) => ({ ...v, id: idMap.get(v.id) || v.id })).filter((v) => Number.isFinite(v.t) && !seen.has(`${v.t}${v.id}`));
     if (!events.length) continue;
     const cur = store.get('studyHistory', d.id);

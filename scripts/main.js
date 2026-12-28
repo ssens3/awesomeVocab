@@ -2,7 +2,7 @@
 
 import { h, clear } from './core/util.js';
 import * as store from './core/store.js';
-import { route, start, currentPath, go } from './core/router.js';
+import { route, start, currentPath, go, query } from './core/router.js';
 import { icon, iconButton, toast } from './core/ui.js';
 import { applyTheme } from './settings/theme.js';
 import { settings, update, feature } from './settings/settings.js';
@@ -21,7 +21,11 @@ import { searchPage } from './search/search-page.js';
 import { wordsPage } from './entries/entry-list.js';
 import { entryPage } from './entries/entry-page.js';
 import { categoriesPage, categoryPage } from './categories/category-pages.js';
-import { studyPage, sessionPage } from './flashcards/study-page.js';
+import { deckPage, isDeck, sessionPage } from './flashcards/study-page.js';
+import { exercisePage, quizHomePage } from './exercise/exercise-page.js';
+import { setEditorPage } from './exercise/set-editor.js';
+import { runPage, resultPage } from './exercise/quiz-page.js';
+import { resultsPage } from './exercise/results.js';
 import { statsPage } from './stats/stats-page.js';
 import { ipaPage } from './ipa/ipa-page.js';
 import { morphologyPage } from './morphology/morphology-page.js';
@@ -37,8 +41,17 @@ route('/words', wordsPage);
 route('/word/:id', entryPage);
 route('/categories', categoriesPage);
 route('/category/:id', categoryPage);
-route('/study', studyPage);
-route('/study/session', sessionPage);
+route('/exercise', (ctx) => (isDeck(ctx.query.source) ? deckPage(ctx) : exercisePage(ctx)));
+route('/exercise/session', sessionPage);
+route('/exercise/quiz', quizHomePage);
+route('/exercise/run', runPage);
+route('/exercise/result/:id', resultPage);
+route('/exercise/results', resultsPage);
+route('/exercise/new', setEditorPage);
+route('/exercise/edit/:id', setEditorPage);
+// the page was called Study until version 5: bookmarks and links from open tabs still work
+route('/study', (ctx) => { go('/exercise' + query(ctx.query), { replace: true }); });
+route('/study/session', () => { go('/exercise/session', { replace: true }); });
 route('/ipa', ipaPage);
 route('/morphology', morphologyPage);
 route('/morphology/review', partReviewPage);
@@ -48,11 +61,11 @@ route('/settings', settingsPage);
 route('/privacy', privacyPage);
 
 const NAV = [
-  ['/', 'Home', 'home'], ['/words', 'My words', 'book'], ['/study', 'Study', 'cards', 'flashcards'], ['/categories', 'Categories', 'tags', 'categories'],
+  ['/', 'Home', 'home'], ['/words', 'My words', 'book'], ['/exercise', 'Exercise', 'cards', 'flashcards'], ['/categories', 'Categories', 'tags', 'categories'],
   ['/ipa', 'IPA', 'ipa', 'ipaGuide'], ['/morphology', 'Morphology', 'blocks', 'morphology'], ['/progress', 'Progress', 'chart', 'statistics'], ['/backup', 'Import and export', 'archive'], ['/settings', 'Settings', 'gear'],
 ];
-const TABS = ['/', '/words', '/study', '/categories', '/ipa']; // shown in the bar at the bottom of a phone; the rest sit under More
-const section = (p) => (p.startsWith('/word') ? '/words' : p.startsWith('/categor') ? '/categories' : p.startsWith('/study') ? '/study' : p.startsWith('/morphology') ? '/morphology' : p);
+const TABS = ['/', '/words', '/exercise', '/categories', '/ipa']; // shown in the bar at the bottom of a phone; the rest sit under More
+const section = (p) => (p.startsWith('/word') ? '/words' : p.startsWith('/categor') ? '/categories' : p.startsWith('/exercise') ? '/exercise' : p.startsWith('/morphology') ? '/morphology' : p);
 
 function frame() {
   const nav = h('nav.side-nav', { 'aria-label': 'Main' });
@@ -66,11 +79,11 @@ function frame() {
   const draw = () => {
     const items = NAV.filter((n) => !n[3] || feature(n[3]));
     const due = feature('flashcards') ? F.dueEntries().length : 0;
-    clear(nav, items.map((n) => link(n, n[0] === '/study' ? due : 0)));
+    clear(nav, items.map((n) => link(n, n[0] === '/exercise' ? due : 0)));
     const extra = items.filter((n) => !TABS.includes(n[0]));
-    clear(tabs, items.filter((n) => TABS.includes(n[0])).map((n) => link(n, n[0] === '/study' ? due : 0)),
+    clear(tabs, items.filter((n) => TABS.includes(n[0])).map((n) => link(n, n[0] === '/exercise' ? due : 0)),
       h('details.more-tab', h('summary', { 'aria-current': extra.some((n) => section(currentPath()) === n[0]) ? 'page' : null }, icon('more', 22), h('span', 'More')), h('div.more-sheet', extra.map((n) => link(n)))));
-    topSearch.hidden = ['/', '/study/session', '/morphology/review'].includes(currentPath());
+    topSearch.hidden = ['/', '/exercise/session', '/exercise/run', '/morphology/review'].includes(currentPath());
   };
   const drawAccount = () => {
     const u = auth.user;

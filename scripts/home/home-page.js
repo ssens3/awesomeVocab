@@ -36,7 +36,7 @@ const PANELS = {
   recent() { const l = E.search({ sort: 'new' }).slice(0, 6); return l.length ? panel('Recently added', ['All words', '#/words'], h('div.rows', l.map((e) => entryRow(e, { compact: true })))) : null; },
   studied() {
     const m = [...latest()].sort((a, b) => b[1].t - a[1].t).map(([id, ev]) => [E.get(id), ev]).filter(([e]) => e).slice(0, 6);
-    return m.length ? panel('Recently studied', null, h('ul.plain.studied', m.map(([e, ev]) => h('li', icon(ev.ok ? 'check' : 'x', 16), h('a', { href: E.href(e) }, E.titleOf(e)), h('span.muted', `${ev.ok ? 'remembered' : 'forgotten'} ${ago(ev.t)}`))))) : null;
+    return m.length ? panel('Recently studied', null, h('ul.plain.studied', m.map(([e, ev]) => h('li', icon(ev.ok ? 'check' : 'x', 16), h('a', { href: E.href(e) }, E.titleOf(e)), h('span.muted', `${ev.m === 'quiz' ? (ev.ok ? 'right in a quiz' : 'wrong in a quiz') : ev.ok ? 'remembered' : 'forgotten'} ${ago(ev.t)}`))))) : null;
   },
   due() { const l = F.dueEntries().slice(0, 8); return l.length ? panel('Words needing review', null, h('div.rows', l.map((e) => entryRow(e, { compact: true })))) : null; },
   favorites() { const l = E.search({ flag: 'fav', sort: 'new' }).slice(0, 6); return l.length ? panel('Favorite words', ['All favorites', '#/words?flag=fav'], h('div.rows', l.map((e) => entryRow(e, { compact: true })))) : null; },
@@ -58,7 +58,7 @@ const PANELS = {
         h('div.rec-actions', iconButton('plus', `Add ${r.w}`, () => go('/search' + query({ q: r.w, t: Date.now().toString(36) }))), iconButton('x', `Do not suggest ${r.w} again`, async () => { await exclude(r.w); toast(`${r.w} will not be suggested again.`); load(); })))) ) : h('p.muted', 'Look up a few words and suggestions will appear here.'));
     };
     load().catch(() => clear(box, h('p.muted', 'Suggestions could not be loaded.')));
-    return panel('Recommended words', ['Study them', '#/study?source=recommended'], box);
+    return panel('Recommended words', ['Study them', '#/exercise?source=recommended'], box);
   },
 };
 

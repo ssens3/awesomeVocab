@@ -8,7 +8,7 @@ export function privacyPage() {
   return h('div.page.narrow.privacy', h('h1', 'Privacy'),
     h('p.lead', 'awesomeVocab has no advertising, no analytics and no trackers. It stores what it needs to be your dictionary.'),
     h('h2', 'While you are signed out'),
-    h('p', 'Your words, notes, categories, flashcard progress and settings are saved in this browser only. Clearing the browser\u2019s data deletes them.'),
+    h('p', 'Your words, notes, categories, exercise sets, progress, quiz results and settings are saved in this browser only. Clearing the browser\u2019s data deletes them.'),
     cloud ? [
       h('h2', 'When you sign in'),
       h('p', 'Google tells this website your name, email address, profile picture and an account ID. Your password never reaches it. The same things as above, and your search history, are then also saved in a database at Google Firebase, so they appear on your other devices.'),
@@ -18,6 +18,6 @@ export function privacyPage() {
     h('h2', 'Looking words up'),
     h('p', 'The words you search for are sent to Wiktionary, which is run by the Wikimedia Foundation, to fetch their meanings. No account details are sent with them.'),
     h('h2', 'Deleting your data'),
-    h('p', 'Settings has a button named Delete all my data. It removes your words, notes, categories, progress and settings from this browser', cloud ? ', and from the database when you are signed in. The lists of new words from the last two days stay, because without them the daily limit could be reset. To have those and the sign-in record removed as well, ask the person who runs this website.' : '.'),
+    h('p', 'Settings has a button named Delete all my data. It removes your words, notes, categories, exercise sets, progress and settings from this browser', cloud ? ', and from the database when you are signed in. The lists of new words from the last two days stay, because without them the daily limit could be reset. To have those and the sign-in record removed as well, ask the person who runs this website.' : '.'),
     h('a.btn', { href: '#/settings' }, 'Open settings'));
 }

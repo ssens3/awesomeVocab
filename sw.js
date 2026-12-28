@@ -4,7 +4,7 @@
 //           network first, so an update on GitHub shows up at the next visit
 // Requests to other sites (Wiktionary, Firebase) are left alone.
 
-const APP = 'av-app-4'; // raised with each release
+const APP = 'av-app-5'; // raised with each release
 const DATA = 'av-data-1'; // raise this number if you ever replace the files in data/
 
 // A new worker waits until the last tab of the old one is closed. Taking over while a page is open

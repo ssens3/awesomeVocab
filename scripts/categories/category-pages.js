@@ -50,7 +50,7 @@ export function categoryPage(ctx) {
     if (!c) return;
     const n = C.entriesIn(id).length;
     clear(head, h('div.cat-hero', { style: categoryVars(c) }, cover(c), h('div.cat-hero-text', h('h1', { dataset: { title: c.name } }, catTag(c)), c.description ? h('p', c.description) : null, h('p.muted', plural(n, 'word')),
-      h('div.row', feature('flashcards') ? button('Study this category', () => go('/study' + query({ source: 'cat:' + id })), { kind: 'primary', ico: 'cards', disabled: !n }) : null, button('Add words', () => addWords(id), { ico: 'plus' }), button('Edit', () => editCategory(id), { ico: 'edit' }),
+      h('div.row', feature('flashcards') ? button('Study this category', () => go('/exercise' + query({ source: 'cat:' + id })), { kind: 'primary', ico: 'cards', disabled: !n }) : null, button('Add words', () => addWords(id), { ico: 'plus' }), button('Edit', () => editCategory(id), { ico: 'edit' }),
         menuButton('More', () => [{ label: 'Export as text', ico: 'archive', run: () => exportCategory(c) }, { label: 'Delete category', ico: 'trash', danger: true, run: () => del(c) }])))));
   }
   function drawList() {

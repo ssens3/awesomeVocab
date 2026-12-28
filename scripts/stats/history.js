@@ -7,19 +7,24 @@ import * as store from '../core/store.js';
 import { dayKey, addDays, debounce } from '../core/util.js';
 
 /**
- * One review: { t: time, id: entry, w: word, m: 'srs' | 'practice', r: rating 1-4 (srs only),
+ * One review: { t: time, id: entry, w: word, m: 'srs' | 'practice' | 'quiz', r: rating 1-4 (srs only),
  *               ok: remembered?, n: 1 when the word was new }
  */
-export async function logReview(ev) {
-  const day = dayKey(ev.t);
+export const logReview = (ev) => logAll([ev]);
+/** Several answers at once: a matching question tells something about each of its words. */
+export async function logAll(list) {
+  if (!list.length) return;
+  const day = dayKey(list[0].t);
   const id = `${day}_${store.deviceId()}`;
   const doc = store.get('studyHistory', id) || { day, events: [] };
-  await store.put('studyHistory', id, { ...doc, events: [...doc.events, ev] });
+  await store.put('studyHistory', id, { ...doc, events: [...doc.events, ...list] });
 }
+/** Take answers back. Accepts one time or several of the same day. */
 export async function unlogReview(t) {
-  const id = `${dayKey(t)}_${store.deviceId()}`;
+  const times = new Set([t].flat());
+  const id = `${dayKey([...times][0])}_${store.deviceId()}`;
   const doc = store.get('studyHistory', id);
-  if (doc) await store.put('studyHistory', id, { ...doc, events: doc.events.filter((e) => e.t !== t) });
+  if (doc) await store.put('studyHistory', id, { ...doc, events: doc.events.filter((e) => !times.has(e.t)) });
 }
 export const events = () => store.all('studyHistory').flatMap((d) => d.events || []).sort((a, b) => a.t - b.t);
 

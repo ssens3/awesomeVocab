@@ -95,7 +95,7 @@ export function wordsPage(ctx) {
     const need = (fn) => () => (sel.size ? fn(pick()) : toast('Select some words first.'));
     clear(bulk, h('b', `${sel.size} selected`),
       button(rows.every((e) => sel.has(e.id)) && rows.length ? 'Select none' : 'Select all', () => { if (rows.every((e) => sel.has(e.id))) sel.clear(); else rows.forEach((e) => sel.add(e.id)); draw(); }),
-      feature('flashcards') && button('Study', need((es) => { sessionStorage.setItem('av-pick', JSON.stringify(es.map((e) => e.id))); go('/study' + query({ source: 'selected' })); }), { ico: 'cards' }),
+      feature('flashcards') && button('Exercise', need((es) => { sessionStorage.setItem('av-pick', JSON.stringify(es.map((e) => e.id))); go('/exercise' + query({ source: 'selected' })); }), { ico: 'cards' }),
       feature('categories') && button('Add to category', need((es) => pickCategory('Add to category', (id) => C.addEntries(es, id).then(() => toast(`Added ${plural(es.length, 'word')} to ${C.byId(id).name}.`, 'good')))), { ico: 'tags' }),
       feature('categories') && button('Remove from category', need((es) => pickCategory('Remove from category', (id) => C.dropEntries(es, id).then(() => toast(`Removed from ${C.byId(id).name}. The words are still in your dictionary.`, 'good')), es))),
       button('Delete', need(async (es) => {
